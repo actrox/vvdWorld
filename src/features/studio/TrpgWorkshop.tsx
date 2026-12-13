@@ -61,7 +61,7 @@ export function TrpgWorkshop({
     }
   }
   return (
-    <section className="studio-card studio-workshop">
+    <section id="workshop-session" className="studio-card studio-workshop">
       <h2>{t('TRPG 副本与世界库')}</h2>
       <fieldset disabled={disabled || loading}>
         <button className="studio-primary" onClick={random}>

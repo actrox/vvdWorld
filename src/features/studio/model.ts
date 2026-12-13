@@ -1,3 +1,4 @@
+import { validateProfile, type CharacterProfile, type CardSource } from '@/modules/characters/domain/profile'
 import { t } from '@/lib/i18n'
 import type { Entry, Relation } from '@/types'
 import { generateId } from '@/lib/utils'
@@ -190,9 +191,13 @@ export interface Simulation {
   contextDigest?: string
 }
 export interface StudioDocument {
+  sessionCards?: Record<string, NonNullable<StudioDocument['cards']>>
+  characters?: Record<string, CharacterProfile>
+  cardSource?: CardSource
   version: 1
   seeds?: Partial<Record<StudioMode, string>>
-  cards?: { id: string; draft: Draft; book: BookEntry[] }[]
+  cards?: { id: string; draft: Draft; book: BookEntry[]; source?: CardSource }[]
+  trpgSceneCovers?: Record<string, string>
   scenarios?: ScenarioCard[]
   modules?: TrpgModule[]
   drafts: Record<StudioMode, Draft>
@@ -240,6 +245,76 @@ export function validateStudio(value: unknown): asserts value is StudioDocument 
     !Array.isArray(v.simulations)
   )
     fail()
+  if (v.trpgSceneCovers !== undefined) {
+    if (
+      !object(v.trpgSceneCovers) ||
+      Object.values(v.trpgSceneCovers).some((id) => typeof id !== 'string' || !id)
+    )
+      fail()
+  }
+  if (v.characters !== undefined) {
+    if (!object(v.characters)) fail()
+    for (const [id, profile] of Object.entries(v.characters)) {
+      if (
+        !profile ||
+        profile.id !== id ||
+        !Number.isInteger(profile.revision) ||
+        profile.revision < 1 ||
+        !Array.isArray(profile.history)
+      )
+        fail()
+      validateProfile(profile.fields)
+      if (typeof profile.savedAt !== 'string' || !Number.isFinite(Date.parse(profile.savedAt))) fail()
+      let previousRevision = 0
+      for (const revision of profile.history) {
+        if (
+          !revision ||
+          !Number.isInteger(revision.revision) ||
+          revision.revision <= previousRevision ||
+          revision.revision >= profile.revision ||
+          typeof revision.savedAt !== 'string' ||
+          !Number.isFinite(Date.parse(revision.savedAt))
+        )
+          fail()
+        validateProfile(revision.fields)
+        previousRevision = revision.revision
+      }
+    }
+  }
+  const validateSource = (source: CardSource | undefined) => {
+    if (source === undefined) return
+    if (
+      !source ||
+      typeof source.characterId !== 'string' ||
+      !Number.isInteger(source.revision) ||
+      !object(source.base) ||
+      !Object.values(source.base).every((value) => typeof value === 'string')
+    )
+      fail()
+  }
+  if (v.sessionCards !== undefined) {
+    if (!object(v.sessionCards)) fail()
+    for (const cards of Object.values(v.sessionCards)) {
+      if (!Array.isArray(cards) || cards.length > 101) fail()
+      for (const card of cards) {
+        if (
+          !card ||
+          typeof card.id !== 'string' ||
+          !object(card.draft) ||
+          !Object.values(card.draft).every((value) => typeof value === 'string') ||
+          !Array.isArray(card.book)
+        )
+          fail()
+        validateSource(card.source)
+        const check = emptyStudio()
+        check.drafts.tavern = card.draft
+        check.book = card.book
+        validateStudio(check)
+      }
+    }
+  }
+  validateSource(v.cardSource)
+  if (Array.isArray(v.cards)) v.cards.forEach((card) => validateSource(card.source))
   if (v.seeds !== undefined && !object(v.seeds)) fail()
   for (const mode of Object.keys(FIELDS) as StudioMode[]) {
     if (v.seeds?.[mode] !== undefined && (typeof v.seeds[mode] !== 'string' || v.seeds[mode]!.length > 80))
@@ -469,6 +544,32 @@ export function studioPrompt(mode: StudioMode, doc: StudioDocument, entries: Ent
 }
 export function remapStudio(doc: StudioDocument, ids: Record<string, string>): StudioDocument {
   const next = structuredClone(doc)
+  if (next.trpgSceneCovers) {
+    next.trpgSceneCovers = Object.fromEntries(
+      Object.entries(next.trpgSceneCovers).flatMap(([key, id]) => (ids[id] ? [[key, ids[id]]] : [])),
+    )
+  }
+  next.characters = Object.fromEntries(
+    Object.entries(next.characters || {})
+      .filter(([id]) => ids[id])
+      .map(([id, profile]) => [ids[id], { ...profile, id: ids[id] }]),
+  )
+  const remapSource = (source: CardSource | undefined) =>
+    source && ids[source.characterId] ? { ...source, characterId: ids[source.characterId] } : undefined
+  next.cardSource = remapSource(next.cardSource)
+  next.cards?.forEach((card) => {
+    card.source = remapSource(card.source)
+  })
+  Object.values(next.sessionCards || {}).forEach((cards) =>
+    cards.forEach((card) => {
+      card.source = remapSource(card.source)
+    }),
+  )
+  next.scenarios?.forEach((scenario) =>
+    scenario.cards.forEach((card) => {
+      card.source = remapSource(card.source)
+    }),
+  )
   for (const mode of Object.keys(FIELDS) as StudioMode[])
     if (next.candidates[mode]?.worldEntryIds)
       next.candidates[mode]!.worldEntryIds = next.candidates[mode]!.worldEntryIds!.map(

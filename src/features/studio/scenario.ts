@@ -6,6 +6,7 @@ import { characterCard, importCard, importBook, worldBook } from './tavern'
 export function scenarioFromStudio(doc: StudioDocument): ScenarioCard {
   characterCard(doc.drafts.tavern, doc.book)
   const current = {
+    source: doc.cardSource,
     id: generateId('card'),
     draft: structuredClone(doc.drafts.tavern),
     book: structuredClone(doc.book),

@@ -1,8 +1,8 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family: system-ui, sans-serif;
-  background: #101923;
-  color: #e5e8eb;
+  background: #f7f5ee;
+  color: #2d382b;
 }
 * {
   box-sizing: border-box;
@@ -14,7 +14,7 @@ header {
   padding: 20px 5%;
   display: flex;
   justify-content: space-between;
-  border-bottom: 1px solid #35434f;
+  border-bottom: 1px solid #d9dacd;
 }
 main {
   max-width: 1200px;
@@ -22,7 +22,8 @@ main {
   padding: 24px;
 }
 h1 {
-  color: #e3bd7e;
+  color: #46563b;
+  font-family: Georgia, 'Songti SC', serif;
 }
 h2 {
   font-size: 1.1rem;
@@ -35,12 +36,12 @@ textarea {
   padding: 10px;
   border-radius: 8px;
   border: 1px solid #455564;
-  background: #182530;
+  background: #ffffff;
   color: inherit;
 }
 button {
   cursor: pointer;
-  background: #b28646;
+  background: #56694c;
   color: white;
   margin: 6px 0;
 }
@@ -74,25 +75,25 @@ pre {
 #messages {
   height: 400px;
   overflow: auto;
-  background: #0d151d;
+  background: #f0f0e6;
   border-radius: 8px;
   padding: 15px;
 }
 #messages p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  border-bottom: 1px solid #293742;
+  border-bottom: 1px solid #d9dacd;
   padding-bottom: 12px;
 }
 #error {
-  color: #ffaaaa;
+  color: #b33139;
 }
 aside,
 article {
   min-width: 0;
 }
 #handouts section {
-  background: #182530;
+  background: #ffffff;
   border-radius: 8px;
   padding: 16px;
   margin: 12px 0;
@@ -104,4 +105,22 @@ article {
   main {
     padding: 14px;
   }
+}
+
+/* 玩家端与桌面共用浅色视觉方向。 */
+:root {
+  color-scheme: light;
+}
+input,
+textarea,
+select {
+  border-color: #cbd7e4;
+  color: #243449;
+}
+
+#sceneImage {
+  width: 100%;
+  max-height: clamp(160px, 38vh, 340px);
+  object-fit: contain;
+  border-radius: 8px;
 }

@@ -202,6 +202,13 @@ export function WelcomePage({ mode = 'free' }: { mode?: CreationMode }) {
           </div>
         </div>
 
+        {recentProjects.length === 0 && (
+          <div className="welcome-recent welcome-recent-empty">
+            <BookOpen size={36} />
+            <h2>{t('你的创作书架')}</h2>
+            <p>{t('创建或打开一个项目，它会出现在这里。')}</p>
+          </div>
+        )}
         {recentProjects.length > 0 && (
           <div className="welcome-recent">
             <div className="action-heading">

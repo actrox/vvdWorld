@@ -1,3 +1,5 @@
+import { GraphRelationDetail } from './GraphRelationDetail'
+import { getEntryPlaceholderSource, resolveAssetSource } from '@/lib/assetSources'
 import { t } from '@/lib/i18n'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useStore } from '@/store'
@@ -5,6 +7,7 @@ import { EntryType, RELATION_TYPE_META, RELATION_TYPE_LABELS, ENTRY_TYPE_LABELS,
 import { GitBranch, ZoomIn, ZoomOut, Crosshair, MousePointer, RefreshCw, Pin } from 'lucide-react'
 import {
   runForceSimulation,
+  layoutDenseGraph,
   initializePositions,
   getNodeRadius,
   ForceNode,
@@ -25,9 +28,12 @@ const ENTRY_TYPE_COLORS: Record<EntryType, string> = {
 const SIM_WIDTH = 1200
 const SIM_HEIGHT = 900
 
-export function GraphView() {
-  const { entries, relations, selectedEntryId, selectEntry, fetchEntries, fetchRelations } = useStore()
+export function GraphView({ onOpenEntry }: { onOpenEntry: (id: string) => void }) {
+  const { entries, relations, projectAssets, selectedEntryId, selectEntry, fetchEntries, fetchRelations } =
+    useStore()
 
+  const [focusQuery, setFocusQuery] = useState('')
+  const [activeRelationId, setActiveRelationId] = useState<string | null>(null)
   const [scale, setScale] = useState(1)
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
@@ -50,12 +56,21 @@ export function GraphView() {
     fetchRelations()
   }, [])
 
+  const entryIndex = useMemo(() => new Map(entries.map((entry) => [entry.id, entry])), [entries])
   const visibleRelations = useMemo(() => {
     return relations.filter((r) => {
       if (!selectedEntryId) return true
       return r.sourceEntryId === selectedEntryId || r.targetEntryId === selectedEntryId
     })
   }, [relations, selectedEntryId])
+
+  const inspectedId = selectedNodes[selectedNodes.length - 1] || selectedEntryId
+  const inspectedEntry = entries.find((entry) => entry.id === inspectedId)
+  const query = focusQuery.trim().toLocaleLowerCase()
+  const focusOptions = entries.filter(
+    (entry) => entry.id === selectedEntryId || entry.title.toLocaleLowerCase().includes(query),
+  )
+  const activeRelation = visibleRelations.find((relation) => relation.id === activeRelationId)
 
   const visibleEntries = useMemo(() => {
     return entries.filter((entry) => {
@@ -69,23 +84,42 @@ export function GraphView() {
     })
   }, [entries, relations, selectedEntryId])
 
+  const dense = visibleEntries.length > (selectedEntryId ? 12 : 28)
+  const ringCount = Math.ceil((Math.sqrt(1 + Math.max(0, visibleEntries.length - 1)) - 1) / 2)
+  const sizeFactor = Math.max(1, Math.sqrt(visibleEntries.length / 28))
+  const ringDiameter = ringCount * 356 + 240
+  const width = dense && selectedEntryId ? Math.max(SIM_WIDTH, ringDiameter) : SIM_WIDTH * sizeFactor
+  const height = dense && selectedEntryId ? Math.max(SIM_HEIGHT, ringDiameter) : SIM_HEIGHT * sizeFactor
+  const pinnedPositions = useRef(new Map<string, { x: number; y: number }>())
+
   const runLayout = useCallback(() => {
     if (visibleEntries.length === 0) {
       setNodePositions({})
       return
     }
 
-    const initPos = initializePositions(visibleEntries, selectedEntryId, relations, SIM_WIDTH, SIM_HEIGHT)
+    // 大图首先保证节点有位置，并避免对全部节点运行多轮两两计算。
+    if (dense) {
+      const positions = layoutDenseGraph(visibleEntries, selectedEntryId, width, height)
+      for (const [id, position] of pinnedPositions.current)
+        if (positions[id]) positions[id] = { x: position.x * width, y: position.y * height }
+      setNodePositions(positions)
+      return
+    }
+    const initPos = initializePositions(visibleEntries, selectedEntryId, relations, width, height)
 
     const forceNodes: ForceNode[] = visibleEntries.map((e) => {
-      const pos = initPos[e.id] || { x: SIM_WIDTH / 2, y: SIM_HEIGHT / 2 }
+      const pinned = pinnedPositions.current.get(e.id)
+      const pos = pinned
+        ? { x: pinned.x * width, y: pinned.y * height }
+        : initPos[e.id] || { x: width / 2, y: height / 2 }
       return {
         id: e.id,
         x: pos.x,
         y: pos.y,
         vx: 0,
         vy: 0,
-        radius: getNodeRadius(e.type),
+        radius: getNodeRadius(e.type) + 24,
         pinned: pinnedNodes.has(e.id),
         fixed: e.id === selectedEntryId || pinnedNodes.has(e.id),
       }
@@ -97,8 +131,11 @@ export function GraphView() {
     }))
 
     const result = runForceSimulation(forceNodes, forceEdges, {
-      width: SIM_WIDTH,
-      height: SIM_HEIGHT,
+      width,
+      height,
+      restLength: 235,
+      repulsionK: 35000,
+      centerK: 0.002,
     })
 
     const positions: Record<string, { x: number; y: number }> = {}
@@ -106,11 +143,11 @@ export function GraphView() {
       positions[n.id] = { x: n.x, y: n.y }
     })
     setNodePositions(positions)
-  }, [visibleEntries, visibleRelations, selectedEntryId, relations, pinnedNodes])
+  }, [visibleEntries, visibleRelations, selectedEntryId, relations, pinnedNodes, dense, width, height])
 
   useEffect(() => {
     runLayout()
-  }, [simKey, visibleEntries.length, selectedEntryId])
+  }, [simKey, visibleEntries, visibleRelations, selectedEntryId])
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -126,9 +163,11 @@ export function GraphView() {
   const handleMouseMove = useCallback(
     (e: React.MouseEvent) => {
       if (draggingNode && svgRef.current) {
-        const rect = svgRef.current.getBoundingClientRect()
-        const svgX = (e.clientX - rect.left - offset.x) / scale
-        const svgY = (e.clientY - rect.top - offset.y) / scale
+        const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+          svgRef.current.getScreenCTM()!.inverse(),
+        )
+        const svgX = point.x
+        const svgY = point.y
         setNodePositions((prev) => ({
           ...prev,
           [draggingNode]: {
@@ -153,12 +192,15 @@ export function GraphView() {
           [draggingNode]: preDragPos,
         }))
       }
+      const position = nodePositions[draggingNode]
+      if (pinnedNodes.has(draggingNode) && position)
+        pinnedPositions.current.set(draggingNode, { x: position.x / width, y: position.y / height })
       setDraggingNode(null)
       setPreDragPos(null)
       return
     }
     setIsDragging(false)
-  }, [draggingNode, pinnedNodes, preDragPos])
+  }, [draggingNode, pinnedNodes, preDragPos, nodePositions, width, height])
 
   const handleWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault()
@@ -172,9 +214,11 @@ export function GraphView() {
       const pos = nodePositions[entryId]
       if (!pos || !svgRef.current) return
 
-      const rect = svgRef.current.getBoundingClientRect()
-      const svgX = (e.clientX - rect.left - offset.x) / scale
-      const svgY = (e.clientY - rect.top - offset.y) / scale
+      const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+        svgRef.current.getScreenCTM()!.inverse(),
+      )
+      const svgX = point.x
+      const svgY = point.y
 
       setDraggingNode(entryId)
       setDragNodeOffset({ x: svgX - pos.x, y: svgY - pos.y })
@@ -187,34 +231,39 @@ export function GraphView() {
     (e: React.MouseEvent, entryId: string) => {
       e.stopPropagation()
       if (draggingNode) return
-      selectEntry(entryId)
-      setSelectedNodes((prev) =>
-        prev.includes(entryId) ? prev.filter((id) => id !== entryId) : [...prev, entryId],
-      )
+      setSelectedNodes((prev) => (prev.includes(entryId) ? prev.filter((id) => id !== entryId) : [entryId]))
     },
-    [selectEntry, draggingNode],
+    [draggingNode],
   )
 
   const handleNodeDoubleClick = useCallback(
     (e: React.MouseEvent, entryId: string) => {
       e.stopPropagation()
-      selectEntry(entryId)
+      onOpenEntry(entryId)
     },
-    [selectEntry],
+    [onOpenEntry],
   )
 
-  const togglePinNode = useCallback((e: React.MouseEvent, entryId: string) => {
-    e.stopPropagation()
-    setPinnedNodes((prev) => {
-      const next = new Set(prev)
-      if (next.has(entryId)) {
-        next.delete(entryId)
-      } else {
-        next.add(entryId)
-      }
-      return next
-    })
-  }, [])
+  const togglePinNode = useCallback(
+    (e: React.MouseEvent, entryId: string) => {
+      e.preventDefault()
+      e.stopPropagation()
+      const position = nodePositions[entryId]
+      if (pinnedNodes.has(entryId)) pinnedPositions.current.delete(entryId)
+      else if (position)
+        pinnedPositions.current.set(entryId, { x: position.x / width, y: position.y / height })
+      setPinnedNodes((prev) => {
+        const next = new Set(prev)
+        if (next.has(entryId)) {
+          next.delete(entryId)
+        } else {
+          next.add(entryId)
+        }
+        return next
+      })
+    },
+    [nodePositions, pinnedNodes, width, height],
+  )
 
   const handleRelayout = useCallback(() => {
     setSimKey((k) => k + 1)
@@ -225,7 +274,7 @@ export function GraphView() {
   }
 
   const getNodeBaseRadius = (entry: Entry): number => {
-    const base = getNodeRadius(entry.type)
+    const base = getNodeRadius(entry.type) + 24
     const isCenter = entry.id === selectedEntryId
     const isSelected = selectedNodes.includes(entry.id)
     if (isCenter) return base + 8
@@ -234,7 +283,7 @@ export function GraphView() {
   }
 
   return (
-    <div className="h-full flex flex-col bg-slate-900">
+    <div className="graph-workbench h-full flex flex-col bg-slate-900">
       <div className="flex items-center justify-between p-4 border-b border-white/10">
         <div className="flex items-center gap-3">
           <GitBranch className="w-5 h-5 text-purple-400" />
@@ -281,8 +330,49 @@ export function GraphView() {
         </div>
       </div>
 
-      <div className="flex-1 flex">
-        <div className="w-56 border-r border-white/10 p-4 overflow-y-auto">
+      <div className="graph-layout flex-1 flex">
+        <div className="graph-inspector w-56 border-r border-white/10 p-4 overflow-y-auto">
+          <label className="graph-search">
+            {t('搜索图谱条目')}
+            <input type="search" value={focusQuery} onChange={(event) => setFocusQuery(event.target.value)} />
+          </label>
+          <label className="graph-focus">
+            {t('聚焦条目')}
+            <select
+              value={selectedEntryId || ''}
+              onChange={(event) => {
+                setSelectedNodes([])
+                selectEntry(event.target.value || null)
+              }}
+            >
+              <option value="">{t('全部关系')}</option>
+              {focusOptions.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          {activeRelation && (
+            <GraphRelationDetail
+              relation={activeRelation}
+              entries={entries}
+              assets={projectAssets}
+              onFocus={(id) => selectEntry(id)}
+            />
+          )}
+          {inspectedEntry && (
+            <div className="graph-selected-entry">
+              <h3>{inspectedEntry.title}</h3>
+              <p>{inspectedEntry.summary || t('暂无简介')}</p>
+              <div className="graph-entry-actions">
+                <button onClick={() => onOpenEntry(inspectedEntry.id)}>{t('查看条目')}</button>
+                {selectedEntryId !== inspectedEntry.id && (
+                  <button onClick={() => selectEntry(inspectedEntry.id)}>{t('聚焦条目')}</button>
+                )}
+              </div>
+            </div>
+          )}
           <div className="mb-4">
             <h3 className="text-sm font-medium text-slate-300 mb-2">{t('图例')}</h3>
             <div className="space-y-2">
@@ -309,48 +399,34 @@ export function GraphView() {
             </div>
           </div>
 
-          {selectedEntryId && (
-            <div>
-              <h3 className="text-sm font-medium text-slate-300 mb-2">{t('相关关系')}</h3>
-              <div className="space-y-2">
-                {visibleRelations.map((relation) => {
-                  const targetEntry = entries.find(
-                    (e) =>
-                      e.id ===
-                      (relation.sourceEntryId === selectedEntryId
-                        ? relation.targetEntryId
-                        : relation.sourceEntryId),
-                  )
-                  return (
-                    <div
-                      key={relation.id}
-                      onClick={() =>
-                        targetEntry &&
-                        handleNodeClick({ stopPropagation: () => {} } as React.MouseEvent, targetEntry.id)
-                      }
-                      className="flex items-center justify-between p-2 rounded-lg bg-white/5 hover:bg-white/10 cursor-pointer"
-                    >
-                      <span className="text-sm text-white">{targetEntry?.title}</span>
-                      <span
-                        className="text-xs px-2 py-0.5 rounded-full"
-                        style={{
-                          backgroundColor: `${getRelationTypeColor(relation.type)}20`,
-                          color: getRelationTypeColor(relation.type),
-                        }}
-                      >
-                        {RELATION_TYPE_LABELS[relation.type] || relation.type}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
+          {visibleRelations.length > 0 && (
+            <section className="graph-relation-list">
+              <h3>{t('相关关系')}</h3>
+              {visibleRelations.map((relation) => {
+                const source = entryIndex.get(relation.sourceEntryId)
+                const target = entryIndex.get(relation.targetEntryId)
+                if (!source || !target) return null
+                return (
+                  <button
+                    key={relation.id}
+                    type="button"
+                    aria-pressed={activeRelationId === relation.id}
+                    onClick={() => setActiveRelationId(relation.id)}
+                  >
+                    <strong>
+                      {source.title} · {target.title}
+                    </strong>
+                    <small>{RELATION_TYPE_LABELS[relation.type] || relation.type}</small>
+                  </button>
+                )
+              })}
+            </section>
           )}
         </div>
 
         <div
           ref={containerRef}
-          className="flex-1 relative overflow-hidden"
+          className="graph-canvas flex-1 relative overflow-hidden"
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
@@ -359,6 +435,7 @@ export function GraphView() {
         >
           <svg
             ref={svgRef}
+            viewBox={`0 0 ${width} ${height}`}
             className="w-full h-full"
             style={{
               transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
@@ -423,13 +500,16 @@ export function GraphView() {
             {visibleRelations.map((relation) => {
               const sourcePos = nodePositions[relation.sourceEntryId]
               const targetPos = nodePositions[relation.targetEntryId]
-              if (!sourcePos || !targetPos) return null
+              const source = entryIndex.get(relation.sourceEntryId)
+              const target = entryIndex.get(relation.targetEntryId)
+              if (!sourcePos || !targetPos || !source || !target) return null
 
               const isSelected =
                 selectedNodes.includes(relation.sourceEntryId) ||
                 selectedNodes.includes(relation.targetEntryId)
               const isHighlighted =
-                relation.sourceEntryId === selectedEntryId || relation.targetEntryId === selectedEntryId
+                !dense &&
+                (relation.sourceEntryId === selectedEntryId || relation.targetEntryId === selectedEntryId)
               const meta = RELATION_TYPE_META[relation.type]
               const isSymmetric = meta?.symmetric || relation.direction === 'bidirectional'
               const color = getRelationTypeColor(relation.type)
@@ -437,8 +517,8 @@ export function GraphView() {
               const dx = targetPos.x - sourcePos.x
               const dy = targetPos.y - sourcePos.y
               const dist = Math.sqrt(dx * dx + dy * dy) || 1
-              const sourceRadius = getNodeBaseRadius(entries.find((e) => e.id === relation.sourceEntryId)!)
-              const targetRadius = getNodeBaseRadius(entries.find((e) => e.id === relation.targetEntryId)!)
+              const sourceRadius = getNodeBaseRadius(source)
+              const targetRadius = getNodeBaseRadius(target)
 
               const sx = sourcePos.x + (dx / dist) * sourceRadius
               const sy = sourcePos.y + (dy / dist) * sourceRadius
@@ -462,21 +542,28 @@ export function GraphView() {
 
               const showLabel =
                 isHighlighted ||
-                hoveredNode === relation.sourceEntryId ||
-                hoveredNode === relation.targetEntryId
+                activeRelationId === relation.id ||
+                visibleRelations.length <= 8 ||
+                (!dense && (hoveredNode === relation.sourceEntryId || hoveredNode === relation.targetEntryId))
 
               return (
-                <g key={relation.id}>
+                <g key={relation.id} className="graph-edge" onClick={() => setActiveRelationId(relation.id)}>
+                  <title>
+                    {source.title} · {RELATION_TYPE_LABELS[relation.type] || relation.type} · {target.title}
+                  </title>
+                  <line x1={sx} y1={sy} x2={tx} y2={ty} stroke="transparent" strokeWidth={18} />
+
                   <line
                     x1={sx}
                     y1={sy}
                     x2={tx}
                     y2={ty}
-                    stroke={isHighlighted ? color : '#374151'}
+                    stroke={isHighlighted || activeRelationId === relation.id ? color : '#606d59'}
                     strokeWidth={isHighlighted || isSelected ? 2.5 : 1.5}
-                    strokeDasharray={isSymmetric ? 'none' : 'none'}
                     markerEnd={isSymmetric ? undefined : `url(#${markerId})`}
-                    opacity={isHighlighted || isSelected ? 1 : 0.5}
+                    opacity={
+                      isHighlighted || isSelected || activeRelationId === relation.id ? 1 : dense ? 0.24 : 0.6
+                    }
                   />
                   {showLabel && (
                     <g>
@@ -486,7 +573,7 @@ export function GraphView() {
                         width={80}
                         height={18}
                         rx={4}
-                        fill="#1f2937"
+                        fill="#f7f5ec"
                         stroke={color}
                         strokeWidth={0.5}
                         opacity={0.95}
@@ -494,7 +581,7 @@ export function GraphView() {
                       <text
                         x={midX}
                         y={midY + 1}
-                        className="text-[10px] fill-slate-200 font-medium"
+                        className="graph-node-label text-[13px] font-medium"
                         textAnchor="middle"
                       >
                         {RELATION_TYPE_LABELS[relation.type] || relation.type}
@@ -516,17 +603,37 @@ export function GraphView() {
               const color = ENTRY_TYPE_COLORS[entry.type]
               const baseR = getNodeBaseRadius(entry)
               const displayR = isHovered ? baseR * 1.1 : baseR
+              const titleChars = Array.from(entry.title)
+              const titleLength = dense ? 9 : 7
+              const title =
+                titleChars.length > titleLength
+                  ? titleChars.slice(0, titleLength).join('') + '…'
+                  : entry.title
+              const labelFont = dense ? 22 : 15
+              const labelWidth = Math.max(80, Array.from(title).length * labelFont + 16)
 
               return (
                 <g
                   key={entry.id}
                   onClick={(e) => handleNodeClick(e, entry.id)}
                   onDoubleClick={(e) => handleNodeDoubleClick(e, entry.id)}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={entry.title}
+                  aria-pressed={isSelected}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') onOpenEntry(entry.id)
+                    if (event.key === ' ') {
+                      event.preventDefault()
+                      setSelectedNodes([entry.id])
+                    }
+                  }}
                   onContextMenu={(e) => togglePinNode(e, entry.id)}
                   onMouseDown={(e) => handleNodeMouseDown(e, entry.id)}
                   onMouseEnter={() => setHoveredNode(entry.id)}
                   onMouseLeave={() => setHoveredNode(null)}
                   className="cursor-pointer"
+                  data-node-label={!dense || isCenter || isSelected || isHovered}
                   style={{ transition: 'transform 0.15s ease-out' }}
                 >
                   <circle
@@ -544,6 +651,32 @@ export function GraphView() {
                     opacity={isSelected || isCenter ? 0.9 : 0.7}
                     stroke="white"
                     strokeWidth={isCenter ? 3 : isPinned ? 2.5 : isSelected ? 2 : 1}
+                  />
+                  <clipPath id={`portrait-${entry.id}`}>
+                    <circle cx={pos.x} cy={pos.y} r={displayR - 3} />
+                  </clipPath>
+                  <image
+                    href={resolveAssetSource(
+                      projectAssets.find((asset) => asset.id === entry.coverAssetId),
+                      getEntryPlaceholderSource(entry.type),
+                    )}
+                    x={pos.x - displayR + 3}
+                    y={pos.y - displayR + 3}
+                    width={(displayR - 3) * 2}
+                    height={(displayR - 3) * 2}
+                    preserveAspectRatio="xMidYMid slice"
+                    clipPath={`url(#portrait-${entry.id})`}
+                    pointerEvents="none"
+                  />
+                  <rect
+                    className="graph-entry-nameplate"
+                    x={pos.x - labelWidth / 2}
+                    y={pos.y + displayR - 2}
+                    width={labelWidth}
+                    height={labelFont + 12}
+                    rx={6}
+                    fill="#faf8f1"
+                    stroke="#c8ccb9"
                   />
                   {isPinned && (
                     <circle
@@ -575,14 +708,14 @@ export function GraphView() {
                   </circle>
                   <text
                     x={pos.x}
-                    y={pos.y + 4}
-                    className="fill-white font-medium pointer-events-none select-none"
+                    y={pos.y + displayR + labelFont}
+                    className="graph-entry-nameplate graph-node-label font-medium pointer-events-none select-none"
                     textAnchor="middle"
                     style={{
-                      fontSize: isCenter ? '12px' : isSelected ? '11px' : '10px',
+                      fontSize: labelFont,
                     }}
                   >
-                    {entry.title.length > 5 ? entry.title.slice(0, 5) + '..' : entry.title}
+                    {title}
                   </text>
                   {isHovered && (
                     <g pointerEvents="none">
@@ -639,31 +772,32 @@ export function GraphView() {
               <p className="text-sm mt-2">{t('创建条目和关系后可在此查看图谱')}</p>
             </div>
           )}
-
-          <div className="absolute bottom-4 left-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 bg-slate-900/70 px-3 py-2 rounded-lg backdrop-blur-sm">
-            <div className="flex items-center gap-1">
-              <MousePointer className="w-3 h-3" />
-              <span>{t('点击选中 · 双击跳转')}</span>
-            </div>
-            <span className="text-slate-700">|</span>
-            <span>{t('拖拽节点移动')}</span>
-            <span className="text-slate-700">|</span>
-            <span>{t('右键固定/解除')}</span>
-            <span className="text-slate-700">|</span>
-            <span>{t('滚轮缩放')}</span>
-          </div>
-
-          {pinnedNodes.size > 0 && (
-            <div className="absolute bottom-4 right-4 flex items-center gap-2 text-xs text-amber-400 bg-amber-950/50 px-3 py-1.5 rounded-lg border border-amber-900/50">
-              <Pin className="w-3 h-3" />
-              <span>
-                {pinnedNodes.size}
-                {t(' 个节点已固定')}
-              </span>
-            </div>
-          )}
         </div>
       </div>
+      <footer className="graph-footer">
+        <div className="graph-footer-hints">
+          <div className="flex items-center gap-1">
+            <MousePointer className="w-3 h-3" />
+            <span>{t('点击选中 · 双击跳转')}</span>
+          </div>
+          <span className="text-slate-700">|</span>
+          <span>{t('拖拽节点移动')}</span>
+          <span className="text-slate-700">|</span>
+          <span>{t('右键固定/解除')}</span>
+          <span className="text-slate-700">|</span>
+          <span>{t('滚轮缩放')}</span>
+        </div>
+
+        {pinnedNodes.size > 0 && (
+          <div className="graph-footer-pins">
+            <Pin className="w-3 h-3" />
+            <span>
+              {pinnedNodes.size}
+              {t(' 个节点已固定')}
+            </span>
+          </div>
+        )}
+      </footer>
     </div>
   )
 }

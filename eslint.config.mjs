@@ -41,5 +41,33 @@ export default tseslint.config(
       'no-empty': ['error', { allowEmptyCatch: true }],
     },
   },
+  {
+    files: ['src/modules/**/domain/**/*.ts', 'src/modules/**/application/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            'react',
+            'zustand',
+            '@/store',
+            '@/store/*',
+            '@/features/*',
+            '@/infrastructure/*',
+            '@/lib/storage/*',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/modules/**/ui/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: ['@/store', '@/store/*', '@/infrastructure/*', '@/lib/storage/*'] },
+      ],
+    },
+  },
   prettier,
 )

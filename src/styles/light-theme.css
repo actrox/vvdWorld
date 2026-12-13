@@ -1,0 +1,230 @@
+/* 明亮主题：集中适配历史组件的工具类，保留业务色和图片原色。 */
+:root {
+  color-scheme: light;
+}
+body {
+  background: #f5f7fb;
+  color: #30362d;
+}
+.welcome-shell {
+  background:
+    radial-gradient(ellipse at 15% 15%, #f9efdc, transparent 55%), linear-gradient(135deg, #f7f9fc, #edf4fa);
+}
+.welcome-panel {
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 24px 80px #263b5312;
+}
+.welcome-copy {
+  background: linear-gradient(145deg, #fffdf7, #f2f6fb);
+}
+.workspace-sidebar {
+  background: #f8fafc !important;
+  box-shadow: 3px 0 16px #253c5510;
+}
+.workspace-topbar {
+  background: #ffffff !important;
+}
+.mode-bar {
+  background: #fff;
+  box-shadow: 0 2px 12px #314c6808;
+}
+.mode-bar button[aria-current],
+.mode-bar button[aria-pressed='true'] {
+  background: #f4e8d1;
+  color: #78501d;
+}
+.studio-card,
+.lan-workspace section {
+  background: #fff;
+  box-shadow: 0 5px 24px #2b456508;
+  border-color: #dedbd1;
+}
+.studio-assistant {
+  background: #f1f5fa;
+}
+.character-shell {
+  background: #f5f7fb;
+}
+.character-shell h1 {
+  color: #25384d;
+  font-weight: 650;
+}
+.character-shell > .studio-card {
+  padding: 32px;
+  border-radius: 18px;
+}
+.character-shell > .studio-card > p {
+  color: #737b6d;
+  margin: 12px 0 20px;
+}
+.studio-shell input:not([type='checkbox']),
+.studio-shell textarea,
+.studio-workshop select,
+.character-shell select,
+.lan-workspace input,
+.lan-workspace textarea,
+.lan-workspace select {
+  background: #fffdf8;
+  color: #30362d;
+  border-color: #d8d7cb;
+}
+.studio-shell button:hover:not(:disabled),
+.mode-bar button:hover {
+  background: #e9f0f8;
+  color: #244d75;
+}
+.studio-shell label {
+  color: #66705e;
+  font-weight: 500;
+}
+.studio-shell .studio-primary,
+.novel-shell .novel-primary {
+  background: #f0d7a7;
+  color: #513b1c;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #8a8b80;
+  opacity: 1;
+}
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid #7a8c68;
+  outline-offset: 3px;
+}
+.bg-gray-500 {
+  background-color: #f0f0e8 !important;
+}
+.bg-slate-500 {
+  background-color: #f0f0e8 !important;
+}
+.bg-slate-500\/20 {
+  background-color: #f0f0e8 !important;
+}
+.bg-slate-700 {
+  background-color: #f0f0e8 !important;
+}
+.bg-slate-700\/10 {
+  background-color: #f0f0e8 !important;
+}
+.bg-slate-800 {
+  background-color: #ffffff !important;
+}
+.bg-slate-800\/40 {
+  background-color: #ffffff !important;
+}
+.bg-slate-800\/50 {
+  background-color: #ffffff !important;
+}
+.bg-slate-900 {
+  background-color: #ffffff !important;
+}
+.bg-slate-900\/70 {
+  background-color: #ffffff !important;
+}
+.bg-slate-900\/90 {
+  background-color: #ffffff !important;
+}
+.bg-slate-950\/60 {
+  background-color: #ffffff !important;
+}
+.bg-slate-950\/85 {
+  background-color: #ffffff !important;
+}
+.border-slate-500\/30 {
+  border-color: #dedbd1 !important;
+}
+.border-slate-600 {
+  border-color: #dedbd1 !important;
+}
+.border-slate-900 {
+  border-color: #dedbd1 !important;
+}
+.hover\:bg-slate-600:hover {
+  background-color: #f0f0e8 !important;
+}
+.hover\:bg-slate-900:hover {
+  background-color: #ffffff !important;
+}
+.hover\:text-red-400:hover {
+  color: #b33139 !important;
+}
+.hover\:text-slate-400:hover {
+  color: #737b6d !important;
+}
+.text-amber-100 {
+  color: #8f6117 !important;
+}
+.text-amber-200 {
+  color: #8f6117 !important;
+}
+.text-amber-200\/80 {
+  color: #8f6117 !important;
+}
+.text-amber-300 {
+  color: #8f6117 !important;
+}
+.text-amber-400 {
+  color: #8f6117 !important;
+}
+.text-amber-400\/80 {
+  color: #8f6117 !important;
+}
+.text-amber-50 {
+  color: #8f6117 !important;
+}
+.text-blue-300 {
+  color: #2865a3 !important;
+}
+.text-blue-400 {
+  color: #2865a3 !important;
+}
+.text-green-300 {
+  color: #237443 !important;
+}
+.text-green-400 {
+  color: #237443 !important;
+}
+.text-purple-300 {
+  color: #7047a4 !important;
+}
+.text-purple-400 {
+  color: #7047a4 !important;
+}
+.text-purple-500 {
+  color: #7047a4 !important;
+}
+.text-red-400 {
+  color: #b33139 !important;
+}
+.text-slate-100 {
+  color: #3b4236 !important;
+}
+.text-slate-200 {
+  color: #3b4236 !important;
+}
+.text-slate-300 {
+  color: #3b4236 !important;
+}
+.text-slate-400 {
+  color: #737b6d !important;
+}
+.text-slate-500 {
+  color: #737b6d !important;
+}
+.text-slate-600 {
+  color: #737b6d !important;
+}
+.text-slate-700 {
+  color: #737b6d !important;
+}
+.text-white {
+  color: #30362d;
+}
+.bg-purple-500.text-white,
+.bg-blue-500.text-white,
+.bg-red-500.text-white {
+  color: #fff;
+}

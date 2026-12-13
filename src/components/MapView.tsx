@@ -6,7 +6,7 @@ import { Crosshair, Image, MapPin, Move, Plus, X, ZoomIn, ZoomOut } from 'lucide
 import linjiangMapUrl from '@/assets/linjiang-investigation-map.png'
 import { BUILTIN_ASSET_PATHS, resolveAssetSource } from '@/lib/assetSources'
 
-export function MapView() {
+export function MapView({ onOpenEntry }: { onOpenEntry: (id: string) => void }) {
   const {
     entries,
     projectAssets,
@@ -85,13 +85,14 @@ export function MapView() {
       note: 'bg-gray-500',
     })[type]
 
+  const selectedMapEntry = mapEntries.find((entry) => entry.id === selectedEntryId)
   const unplacedEntries = entries.filter((entry) => entry.mapPositionX == null || entry.mapPositionY == null)
   const selectableMapAssets = projectAssets.filter(
     (asset) => asset.kind === 'image' || asset.kind === 'map_image',
   )
 
   return (
-    <div className="h-full flex flex-col bg-slate-900">
+    <div className="map-workbench h-full flex flex-col bg-slate-900">
       <div className="flex items-center justify-between p-4 border-b border-white/10">
         <div className="flex items-center gap-3">
           <MapPin className="w-5 h-5 text-purple-400" />
@@ -132,8 +133,18 @@ export function MapView() {
         </div>
       </div>
 
-      <div className="flex-1 flex min-h-0">
-        <aside className="w-64 border-r border-white/10 p-4 overflow-y-auto">
+      <div className="map-layout flex-1 flex min-h-0">
+        <aside className="map-index w-64 border-r border-white/10 p-4 overflow-y-auto">
+          {selectedMapEntry && (
+            <section className="map-selected-entry">
+              <h3>{selectedMapEntry.title}</h3>
+              {selectedMapEntry.summary && <p>{selectedMapEntry.summary}</p>}
+              <button type="button" onClick={() => onOpenEntry(selectedMapEntry.id)}>
+                {t('查看条目')}
+              </button>
+            </section>
+          )}
+          <p className="map-index-summary">{t('已放置 {0} 个条目', { 0: mapEntries.length })}</p>
           <h3 className="text-sm font-medium text-slate-300 mb-3">{t('待放置条目')}</h3>
           <div className="space-y-2">
             {unplacedEntries.map((entry) => (
@@ -169,11 +180,11 @@ export function MapView() {
           </div>
         </aside>
 
-        <div className="flex-1 relative overflow-hidden bg-slate-800">
+        <div className="map-canvas flex-1 relative overflow-hidden bg-slate-800">
           <div className="absolute inset-0 flex items-center justify-center">
             <div
               ref={mapRef}
-              className={`relative max-w-full max-h-full select-none ${isPlacingMode ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
+              className={`relative max-w-full max-h-full select-none ${!mapImage && !mapEntries.length && !isPlacingMode ? 'w-full h-full' : ''} ${isPlacingMode ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
               style={{
                 transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
                 transformOrigin: 'center center',
@@ -185,12 +196,27 @@ export function MapView() {
               onWheel={handleWheel}
               onClick={handleMapClick}
             >
-              <img
-                src={resolveAssetSource(mapImage, linjiangMapUrl)}
-                alt={t('地图底图')}
-                className="block max-w-full max-h-[calc(100vh-12rem)] object-contain pointer-events-none"
-                draggable={false}
-              />
+              {!mapImage && !mapEntries.length && !isPlacingMode ? (
+                <div className="map-empty">
+                  <MapPin size={32} />
+                  <p>{t('暂无地图底图')}</p>
+                  <button
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setShowImageSelectModal(true)
+                    }}
+                  >
+                    {t('设置底图')}
+                  </button>
+                </div>
+              ) : (
+                <img
+                  src={resolveAssetSource(mapImage, linjiangMapUrl)}
+                  alt={t('地图底图')}
+                  className="block max-w-full max-h-[calc(100vh-12rem)] object-contain pointer-events-none"
+                  draggable={false}
+                />
+              )}
 
               {mapEntries.map((entry) => (
                 <button

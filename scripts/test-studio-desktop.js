@@ -63,7 +63,11 @@ async function main() {
   let app, page
   const errors = []
   const launch = async () => {
-    app = await _electron.launch({ executablePath: require('electron'), args: [root], env })
+    app = await _electron.launch({
+      executablePath: process.env.WDWORLD_TEST_ELECTRON || require('electron'),
+      args: [root],
+      env,
+    })
     page = await app.firstWindow()
     page.setDefaultTimeout(20000)
     page.on('pageerror', (e) => errors.push(e.message))
@@ -77,7 +81,13 @@ async function main() {
       .getByRole('button', { name, exact: true })
       .click()
     if (name === '世界观设定') await page.locator('.workspace-shell').waitFor()
-    else if (name !== '小说 AI 辅助')
+    else if (name === 'OC 创作者') {
+      await page.locator('.character-shell').waitFor()
+      if (await page.locator('.character-gallery').isVisible())
+        await page.locator('.character-gallery button').first().click()
+      const edit = page.getByRole('button', { name: '编辑档案', exact: true })
+      if (await edit.isVisible()) await edit.click()
+    } else if (name !== '小说 AI 辅助')
       await page
         .getByRole('heading', { name: name === '推演世界变更' ? 'AI 辅助推演世界变更' : name, exact: true })
         .waitFor()
@@ -88,9 +98,11 @@ async function main() {
       { label, value },
     )
   const generate = async () => {
+    const oc = await page.getByRole('button', { name: '保存角色', exact: true }).count()
     await page.getByRole('button', { name: '生成辅助草稿', exact: true }).click()
-    await page.getByRole('button', { name: '采纳到本模式草稿', exact: true }).waitFor()
-    await page.getByRole('button', { name: '采纳到本模式草稿', exact: true }).click()
+    const button = oc ? '采纳到角色草稿' : '采纳到本模式草稿'
+    await page.getByRole('button', { name: button, exact: true }).waitFor()
+    await page.getByRole('button', { name: button, exact: true }).click()
   }
   const download = async (label, file) => {
     await app.evaluate(
@@ -140,36 +152,75 @@ async function main() {
     assert.match(JSON.parse(requests[0].messages[1].content).创作随机种子, /empty-oc-seed/)
     await page.getByLabel('角色名称', { exact: true }).fill('海港调查员')
     await page.getByLabel('角色概念', { exact: true }).fill('谨慎的调查员')
-    await page.getByLabel('背景经历', { exact: true }).fill('住在旧城。')
+    await page.getByLabel('经历', { exact: true }).fill('住在旧城。')
     await generate()
-    await waitValue('外貌与辨识特征', '灰色长衣')
-    await page.getByRole('button', { name: '已同步到世界观', exact: true }).waitFor()
+    assert.equal(await page.getByLabel('外貌', { exact: true }).inputValue(), '灰色长衣')
+    await page.getByRole('button', { name: '保存角色', exact: true }).click()
+    await page.getByRole('status').filter({ hasText: '已保存' }).waitFor()
     await mode('TRPG 主持人')
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /备团资料/ })
+      .click()
     await page.getByLabel('团务名称', { exact: true }).fill('潮汐疑案')
-    await page.getByLabel('玩家可见背景', { exact: true }).fill('港口失去了钟声。')
-    await page.getByLabel('主持人秘密', { exact: true }).fill('秘密：钟在海底。')
-    await page.getByLabel('实际跑团记录', { exact: true }).fill('玩家实际去了酒馆。')
+    await page.locator('#workshop-draft').getByLabel('玩家可见背景', { exact: true }).fill('港口失去了钟声。')
+    await page.locator('#workshop-draft').getByLabel('主持人秘密', { exact: true }).fill('秘密：钟在海底。')
+    await page
+      .locator('#workshop-draft')
+      .getByLabel('实际跑团记录', { exact: true })
+      .fill('玩家实际去了酒馆。')
     await generate()
     await waitValue('场景与分支', '码头、灯塔和三条可选调查路线。')
-    assert.equal(await page.getByLabel('实际跑团记录', { exact: true }).inputValue(), '玩家实际去了酒馆。')
+    assert.equal(
+      await page.locator('#workshop-draft').getByLabel('实际跑团记录', { exact: true }).inputValue(),
+      '玩家实际去了酒馆。',
+    )
     const player = await download('导出玩家背景', 'studio-player.txt')
     assert.equal(player, '港口失去了钟声。')
     assert(!player.includes('海底'))
     await mode('酒馆制作')
-    await page.getByRole('button', { name: '从 OC 填充空白字段' }).click()
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /创作草稿/ })
+      .click()
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /角色卡收藏/ })
+      .click()
+    await page.getByLabel('从 OC 档案载入').selectOption({ label: '海港调查员' })
     await waitValue('角色卡名称', '海港调查员')
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /创作草稿/ })
+      .click()
     await page.getByLabel('角色卡名称', { exact: true }).fill('酒馆调查员')
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /世界书制作/ })
+      .click()
     await page.getByRole('button', { name: '从所选世界设定添加' }).click()
     await page.getByLabel('世界书标题 1', { exact: true }).waitFor()
     await page.getByLabel('触发词 1', { exact: true }).fill('调查员，海港')
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /创作草稿/ })
+      .click()
     await generate()
     await waitValue('开场白', '{{user}}，欢迎来到港口。')
     const card = JSON.parse(await download('导出角色卡 V2 JSON', 'studio-character.json'))
     assert.equal(card.spec, 'chara_card_v2')
     assert.equal(card.data.name, '酒馆调查员')
     assert.deepEqual(card.data.character_book.entries[0].keys, ['调查员', '海港'])
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /世界书制作/ })
+      .click()
     const book = JSON.parse(await download('导出世界书 JSON', 'studio-worldbook.json'))
     assert.equal(book.entries[0].disable, false)
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /角色卡收藏/ })
+      .click()
     await page.getByRole('button', { name: '收藏当前角色卡', exact: true }).click()
     assert.equal(await page.getByLabel('选择收藏角色卡').locator('option').count(), 2)
     const imported = structuredClone(card)
@@ -185,10 +236,22 @@ async function main() {
     assert.equal(await page.getByLabel('角色卡名称', { exact: true }).inputValue(), '酒馆调查员')
     await page.getByRole('button', { name: '确认导入', exact: true }).click()
     await waitValue('角色卡名称', '导入角色')
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /角色卡收藏/ })
+      .click()
     await page.getByLabel('测试对话', { exact: true }).fill('海港')
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /创作草稿/ })
+      .click()
     const roundtrip = JSON.parse(await download('导出角色卡 V2 JSON', 'studio-imported-character.json'))
     assert.equal(roundtrip.data.extensions.kept, true)
     assert.deepEqual(roundtrip.data.alternate_greetings, ['备用开场一', '备用开场二'])
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /角色卡收藏/ })
+      .click()
     const savedId = await page.getByLabel('选择收藏角色卡').locator('option').nth(1).getAttribute('value')
     await page.getByLabel('选择收藏角色卡').selectOption(savedId)
     await page.getByRole('button', { name: '预览并载入收藏', exact: true }).click()
@@ -201,13 +264,15 @@ async function main() {
     await page.getByRole('button', { name: '确认这条变更', exact: true }).waitFor()
     await mode('世界观设定')
     await page.locator(`[data-entry-id="${simulationTarget}"]`).click()
+    await page.getByRole('button', { name: '编辑条目', exact: true }).click()
     await waitValue('条目标题', '海港调查员')
-    assert.match(await page.locator('.tiptap').innerText(), /旧城/)
+    assert(!(await page.locator('.tiptap').innerText()).includes('新城'))
     await mode('推演世界变更')
     await page.getByRole('button', { name: '确认这条变更' }).click()
     await page.getByText('已确认并更新世界设定', { exact: true }).waitFor()
     await mode('世界观设定')
     await page.locator(`[data-entry-id="${simulationTarget}"]`).click()
+    await page.getByRole('button', { name: '编辑条目', exact: true }).click()
     await waitValue('条目标题', '海港调查员')
     assert.match(await page.locator('.tiptap').innerText(), /新城/)
     await mode('推演世界变更')
@@ -217,7 +282,11 @@ async function main() {
       .screenshot({ path: path.join(artifacts, 'studio-simulation.png'), timeout: 4000 })
       .catch(() => {})
     await mode('TRPG 主持人')
-    await page.getByLabel('实际跑团记录', { exact: true }).fill('关闭前的跑团记录')
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /备团资料/ })
+      .click()
+    await page.locator('#workshop-draft').getByLabel('实际跑团记录', { exact: true }).fill('关闭前的跑团记录')
     const closed = app.waitForEvent('close')
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
     await closed
@@ -226,13 +295,22 @@ async function main() {
     await page.getByTitle('打开 多模式验收', { exact: true }).click()
     await page.locator('.workspace-shell').waitFor()
     await mode('TRPG 主持人')
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /备团资料/ })
+      .click()
     await waitValue('实际跑团记录', '关闭前的跑团记录')
     await mode('酒馆制作')
+    await page
+      .locator('.workshop-section-nav')
+      .getByRole('button', { name: /世界书制作/ })
+      .click()
     await waitValue('触发词 1', '调查员，海港')
     await mode('世界观设定')
     await page.locator(`[data-entry-id="${simulationTarget}"]`).click()
+    await page.getByRole('button', { name: '编辑条目', exact: true }).click()
     await waitValue('条目标题', '海港调查员')
-    assert.match(await page.locator('.tiptap').innerText(), /旧城/)
+    assert(!(await page.locator('.tiptap').innerText()).includes('新城'))
     assert.equal(errors.length, 0, errors.join('\n'))
     await mode('OC 创作者')
     await waitValue('创作随机种子', 'empty-oc-seed')

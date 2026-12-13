@@ -1,3 +1,6 @@
+import { TimelineLinkPanel } from './TimelineLinkPanel'
+import { TimelineScale } from './TimelineScale'
+import { TimelineTracks } from './TimelineTracks'
 import { t } from '@/lib/i18n'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useStore } from '@/store'
@@ -42,9 +45,13 @@ function findEraForSortValue(eras: Era[], sortValue: number): Era | null {
   return null
 }
 
-export function TimelineView() {
+export function TimelineView({ onOpenEntry }: { onOpenEntry: (id: string) => void }) {
   const {
+    database,
+    currentProject,
+    saveProject,
     entries,
+    projectAssets,
     entryTimelineEvents,
     worldTimelineEvents,
     selectedEntryId,
@@ -62,6 +69,8 @@ export function TimelineView() {
   } = useStore()
 
   const [mode, setMode] = useState<'entry' | 'world'>('world')
+  const [layout, setLayout] = useState<'line' | 'scale' | 'list'>('line')
+  const [focusedEventId, setFocusedEventId] = useState<string | null>(null)
   const [showAddEventModal, setShowAddEventModal] = useState(false)
   const [newEventPointLabel, setNewEventPointLabel] = useState('')
   const [newEventTitle, setNewEventTitle] = useState('')
@@ -95,7 +104,21 @@ export function TimelineView() {
     void fetchWorldTimelineEvents()
   }, [fetchTimelineEvents, fetchWorldTimelineEvents, selectedEntryId])
 
+  const [linkRevision, setLinkRevision] = useState(0)
+  const projectId = currentProject?.id
+  const links = useMemo(
+    () => (database && projectId ? database.getTimelineLinks(projectId) : []),
+    [database, projectId, linkRevision, worldTimelineEvents],
+  )
+  const changeLinks = async (change: () => void) => {
+    change()
+    setLinkRevision((revision) => revision + 1)
+    await saveProject()
+    if (useStore.getState().saveStatus === 'error') throw new Error(t('保存失败，请重试'))
+  }
   const events = mode === 'entry' ? entryTimelineEvents : worldTimelineEvents
+  const focusedEvent = events.find((event) => event.id === focusedEventId)
+  const focusedEntry = entries.find((entry) => entry.id === focusedEvent?.entryId)
 
   const getEntryTypeColor = (type: EntryType): string => {
     const colors: Record<EntryType, string> = {
@@ -247,7 +270,7 @@ export function TimelineView() {
   }
 
   return (
-    <div className="h-full flex flex-col bg-slate-900">
+    <div className="timeline-workbench h-full flex flex-col bg-slate-900">
       <div className="flex items-center justify-between p-4 border-b border-white/10">
         <div className="flex items-center gap-3">
           <Clock className="w-5 h-5 text-purple-400" />
@@ -297,124 +320,217 @@ export function TimelineView() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        {events.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-slate-500">
-            <Calendar className="w-16 h-16 mb-4 opacity-50" />
-            <p>{mode === 'entry' ? t('该条目暂无时间轴事件') : t('暂无世界时间轴事件')}</p>
-            <p className="text-sm mt-2">{t('点击上方"添加事件"创建')}</p>
-          </div>
+      <div className="timeline-view-controls" role="group" aria-label="时间线布局">
+        <button aria-pressed={layout === 'line'} onClick={() => setLayout('line')}>
+          {t('时间轴')}
+        </button>
+        <button aria-pressed={layout === 'scale'} onClick={() => setLayout('scale')}>
+          {t('比例时间轴')}
+        </button>
+        <button aria-pressed={layout === 'list'} onClick={() => setLayout('list')}>
+          {t('列表')}
+        </button>
+      </div>
+      <div className="timeline-layout" data-layout={layout}>
+        <aside className="timeline-index">
+          {focusedEvent && (
+            <div className="timeline-event-detail">
+              <h3>{focusedEvent.title}</h3>
+              {focusedEvent.pointLabel && <p>{focusedEvent.pointLabel}</p>}
+              {focusedEvent.description && <p>{focusedEvent.description}</p>}
+              {focusedEntry && (
+                <button type="button" onClick={() => onOpenEntry(focusedEntry.id)}>
+                  {t('查看条目')} · {focusedEntry.title}
+                </button>
+              )}
+              {database && projectId && (
+                <TimelineLinkPanel
+                  key={focusedEvent.id}
+                  event={focusedEvent}
+                  events={worldTimelineEvents}
+                  links={links}
+                  onSelect={(id) => {
+                    if (!events.some((event) => event.id === id)) setMode('world')
+                    setFocusedEventId(id)
+                    requestAnimationFrame(() => {
+                      const marker = Array.from(
+                        document.querySelectorAll<HTMLElement>('[data-timeline-event]'),
+                      ).find((node) => node.dataset.timelineEvent === id)
+                      marker?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+                    })
+                  }}
+                  onSave={(target, label) =>
+                    changeLinks(() => database.saveTimelineLink(projectId, focusedEvent.id, target, label))
+                  }
+                  onRemove={(id) => changeLinks(() => database.deleteTimelineLink(projectId, id))}
+                />
+              )}
+            </div>
+          )}
+          <span className="notebook-eyebrow">STORY CHRONICLE</span>
+          <h3>{t('纪元管理')}</h3>
+          <p>
+            {t('事件总数')} <strong>{events.length}</strong>
+          </p>
+          {eras.map((era) => (
+            <button key={era.id} onClick={() => handleEditEra(era)}>
+              <span style={{ backgroundColor: era.color }} />
+              <div>
+                <strong>{era.name}</strong>
+                <small>
+                  {era.startSortValue} — {era.endSortValue}
+                </small>
+              </div>
+            </button>
+          ))}
+          <button onClick={handleOpenCreateEra}>
+            <Plus size={16} />
+            {t('新建纪元')}
+          </button>
+        </aside>
+        {layout === 'scale' && events.length > 0 ? (
+          <TimelineScale
+            links={links}
+            events={events}
+            entries={entries}
+            selectedId={focusedEventId}
+            onSelect={setFocusedEventId}
+          />
+        ) : layout === 'line' && events.length > 0 ? (
+          <TimelineTracks
+            links={links}
+            events={events}
+            entries={entries}
+            assets={projectAssets}
+            selectedId={focusedEventId}
+            onSelect={setFocusedEventId}
+          />
         ) : (
-          <div className="relative">
-            {mode === 'world' && eras.length > 0 ? (
-              <div className="absolute left-4 top-0 bottom-0 w-8">
-                {eras.map((era) => {
-                  const topPct = sortValueToPercent(Math.max(era.startSortValue, timelineRange.min))
-                  const bottomPct = sortValueToPercent(Math.min(era.endSortValue, timelineRange.max))
-                  const heightPct = Math.max(bottomPct - topPct, 1)
-                  return (
-                    <div key={era.id} className="absolute left-0 right-0 group">
-                      <div
-                        className="absolute left-2 right-2 rounded-full opacity-70 transition-opacity group-hover:opacity-100 cursor-pointer"
-                        style={{
-                          top: `${topPct}%`,
-                          height: `${heightPct}%`,
-                          backgroundColor: era.color,
-                        }}
-                        title={`${era.name} (${era.startSortValue}-${era.endSortValue})`}
-                        onClick={() => handleEditEra(era)}
-                      />
-                      <div
-                        className="absolute left-8 text-xs font-medium whitespace-nowrap pointer-events-none"
-                        style={{
-                          top: `${topPct + heightPct / 2}%`,
-                          transform: 'translateY(-50%)',
-                          color: era.color,
-                        }}
-                      >
-                        {era.shortName || era.name}
-                      </div>
-                    </div>
-                  )
-                })}
-                <div className="absolute left-7 top-0 bottom-0 w-0.5 bg-white/10" />
+          <div className="timeline-scroll flex-1 overflow-y-auto p-6">
+            {events.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full text-slate-500">
+                <Calendar className="w-16 h-16 mb-4 opacity-50" />
+                <p>{mode === 'entry' ? t('该条目暂无时间轴事件') : t('暂无世界时间轴事件')}</p>
+                <p className="text-sm mt-2">{t('点击上方"添加事件"创建')}</p>
               </div>
             ) : (
-              <div className="absolute left-8 top-0 bottom-0 w-0.5 bg-white/10" />
-            )}
-
-            {sortedGroups.map(([groupLabel, groupEvents]) => (
-              <div key={groupLabel} className="mb-8">
-                {groupLabel !== t('未分组') && !groupLabel.startsWith(t('未分组')) && (
-                  <div className="flex items-center gap-4 mb-4">
-                    <div className="w-16 h-10 flex items-center justify-center">
-                      <span className="text-xs font-medium text-slate-400">{groupLabel}</span>
-                    </div>
-                    <h3 className="text-sm font-medium text-slate-300">{groupLabel}</h3>
+              <div className="relative">
+                {mode === 'world' && eras.length > 0 ? (
+                  <div className="absolute left-4 top-0 bottom-0 w-8">
+                    {eras.map((era) => {
+                      const topPct = sortValueToPercent(Math.max(era.startSortValue, timelineRange.min))
+                      const bottomPct = sortValueToPercent(Math.min(era.endSortValue, timelineRange.max))
+                      const heightPct = Math.max(bottomPct - topPct, 1)
+                      return (
+                        <div key={era.id} className="absolute left-0 right-0 group">
+                          <div
+                            className="absolute left-2 right-2 rounded-full opacity-70 transition-opacity group-hover:opacity-100 cursor-pointer"
+                            style={{
+                              top: `${topPct}%`,
+                              height: `${heightPct}%`,
+                              backgroundColor: era.color,
+                            }}
+                            title={`${era.name} (${era.startSortValue}-${era.endSortValue})`}
+                            onClick={() => handleEditEra(era)}
+                          />
+                          <div
+                            className="timeline-era-label absolute left-8 text-xs font-medium whitespace-nowrap pointer-events-none"
+                            style={{
+                              top: `${topPct + heightPct / 2}%`,
+                              transform: 'translateY(-50%)',
+                              color: era.color,
+                            }}
+                          >
+                            {era.shortName || era.name}
+                          </div>
+                        </div>
+                      )
+                    })}
+                    <div className="absolute left-7 top-0 bottom-0 w-0.5 bg-white/10" />
                   </div>
+                ) : (
+                  <div className="absolute left-8 top-0 bottom-0 w-0.5 bg-white/10" />
                 )}
 
-                {groupEvents.map((event) => (
-                  <div key={event.id} className="relative flex gap-4 mb-4">
-                    <div className="relative w-16 flex-shrink-0">
-                      <div
-                        className={`absolute left-6 top-2 w-4 h-4 rounded-full border-2 border-slate-900 shadow-lg ${getEventColor(event.sortValue)}`}
-                        style={getEventDotStyle(event.sortValue)}
-                      />
-                    </div>
-
-                    <div className="flex-1 bg-slate-800/50 rounded-xl border border-white/10 p-4 hover:border-white/20 transition-colors">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-2 flex-wrap">
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-400">
-                              {event.sortValue}
-                            </span>
-                            {event.era && (
-                              <span
-                                className="text-xs px-2 py-0.5 rounded-full"
-                                style={{
-                                  backgroundColor: `${event.era.color}20`,
-                                  color: event.era.color,
-                                  border: `1px solid ${event.era.color}40`,
-                                }}
-                              >
-                                {event.era.shortName || event.era.name}
-                              </span>
-                            )}
-                            {event.entry && (
-                              <span
-                                className="text-xs px-2 py-0.5 rounded-full cursor-pointer hover:bg-white/10 transition-colors"
-                                onClick={() => selectEntry(event.entry!.id)}
-                              >
-                                <span
-                                  className={`inline-block w-1.5 h-1.5 rounded-full mr-1 ${getEntryTypeColor(event.entry!.type)}`}
-                                />
-                                {event.entry.title}
-                              </span>
-                            )}
-                          </div>
-                          <h4 className="text-white font-medium">{event.title}</h4>
-                          {event.description && (
-                            <p className="text-sm text-slate-400 mt-2">{event.description}</p>
-                          )}
-                        </div>
-                        <button
-                          onClick={() => deleteTimelineEvent(event.id)}
-                          className="p-1.5 rounded-lg hover:bg-red-500/20 text-slate-500 hover:text-red-400 transition-colors"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                {sortedGroups.map(([groupLabel, groupEvents]) => (
+                  <div key={groupLabel} className="mb-8">
+                    {groupLabel !== t('未分组') && !groupLabel.startsWith(t('未分组')) && (
+                      <div className="flex items-center gap-4 mb-4">
+                        <div className="w-16 flex-shrink-0" aria-hidden="true" />
+                        <h3 className="text-sm font-medium text-slate-300">{groupLabel}</h3>
                       </div>
-                    </div>
+                    )}
+
+                    {groupEvents.map((event) => (
+                      <div key={event.id} className="relative flex gap-4 mb-4">
+                        <div className="relative w-16 flex-shrink-0">
+                          <div
+                            className={`absolute left-6 top-2 w-4 h-4 rounded-full border-2 border-slate-900 shadow-lg ${getEventColor(event.sortValue)}`}
+                            style={getEventDotStyle(event.sortValue)}
+                          />
+                        </div>
+
+                        <div className="timeline-event-card flex-1 bg-slate-800/50 rounded-xl border border-white/10 p-4 hover:border-white/20 transition-colors">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-2 flex-wrap">
+                                <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-400">
+                                  {event.sortValue}
+                                </span>
+                                {event.era && (
+                                  <span
+                                    className="text-xs px-2 py-0.5 rounded-full"
+                                    style={{
+                                      backgroundColor: `${event.era.color}20`,
+                                      color: event.era.color,
+                                      border: `1px solid ${event.era.color}40`,
+                                    }}
+                                  >
+                                    {event.era.shortName || event.era.name}
+                                  </span>
+                                )}
+                                {event.entry && (
+                                  <span
+                                    className="text-xs px-2 py-0.5 rounded-full cursor-pointer hover:bg-white/10 transition-colors"
+                                    onClick={() => selectEntry(event.entry!.id)}
+                                  >
+                                    <span
+                                      className={`inline-block w-1.5 h-1.5 rounded-full mr-1 ${getEntryTypeColor(event.entry!.type)}`}
+                                    />
+                                    {event.entry.title}
+                                  </span>
+                                )}
+                              </div>
+                              <h4>
+                                <button
+                                  type="button"
+                                  className="text-white font-medium"
+                                  onClick={() => setFocusedEventId(event.id)}
+                                >
+                                  {event.title}
+                                </button>
+                              </h4>
+                              {event.description && (
+                                <p className="text-sm text-slate-400 mt-2">{event.description}</p>
+                              )}
+                            </div>
+                            <button
+                              onClick={() => deleteTimelineEvent(event.id)}
+                              className="p-1.5 rounded-lg hover:bg-red-500/20 text-slate-500 hover:text-red-400 transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>
-            ))}
+            )}
           </div>
         )}
       </div>
-
       {showAddEventModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="w-full max-w-md bg-slate-800 rounded-xl border border-white/10 shadow-2xl">

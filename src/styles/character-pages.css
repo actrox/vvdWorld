@@ -1,0 +1,537 @@
+/* 独立画廊、档案与编辑视图，避免角色列表占用档案首屏。 */
+.character-shell {
+  padding: 0 28px 28px;
+  overflow: auto;
+}
+.character-shell [hidden] {
+  display: none !important;
+}
+.character-page-header {
+  flex-shrink: 0;
+}
+.character-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 58px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+  color: #69715f;
+}
+.character-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 162px;
+  padding: 24px 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.character-hero h1 {
+  font-size: 42px;
+  margin: 8px 0;
+  font-weight: 600;
+  color: #292e27;
+}
+.character-hero p {
+  font-size: 15px;
+  max-width: 600px;
+  color: #727866;
+  line-height: 1.7;
+}
+.character-page-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.character-page-actions .studio-primary {
+  width: auto;
+}
+.character-library {
+  width: 100%;
+  margin: 0;
+  padding-top: 22px;
+}
+.character-library .section-title {
+  justify-content: flex-start;
+  margin-bottom: 22px;
+}
+.character-library .section-title h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.character-library .section-title .notebook-eyebrow {
+  display: none;
+}
+.gallery-search {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  margin-left: auto;
+}
+.gallery-search input {
+  border: none !important;
+  background: transparent !important;
+  padding: 10px 0;
+}
+.gallery-view-controls {
+  display: flex;
+  gap: 4px;
+}
+.gallery-view-controls button[aria-pressed='true'] {
+  color: white;
+  background: var(--sage);
+}
+.gallery-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 24px;
+  align-items: start;
+}
+.character-gallery {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-content: start;
+}
+.character-gallery button {
+  border-radius: 8px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.character-gallery button:hover {
+  border-color: var(--sage);
+  box-shadow: 0 3px 12px #39442d12;
+}
+.character-gallery img {
+  aspect-ratio: 4/3;
+}
+.character-gallery strong {
+  font-family: Georgia, 'Songti SC', 'SimSun', serif;
+  font-size: 23px;
+  font-weight: 600;
+}
+.character-gallery p {
+  line-height: 1.7;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.gallery-preview {
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: #fffdf8;
+}
+.gallery-preview > img {
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.gallery-preview h2 {
+  font-size: 26px;
+  margin: 16px 6px 10px;
+}
+.gallery-preview p {
+  margin: 0 6px;
+  line-height: 1.8;
+  font-size: 14px;
+}
+.gallery-preview h3 {
+  padding: 18px 6px 10px;
+  margin-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+.gallery-preview ul {
+  list-style: none;
+  padding: 0 6px 18px;
+}
+.gallery-preview li {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 7px 0;
+  color: #66725b;
+}
+.gallery-list {
+  grid-template-columns: 1fr;
+}
+.gallery-list button {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+}
+.gallery-list img {
+  height: 100%;
+  aspect-ratio: 1;
+}
+.profile-view-switch {
+  width: 100%;
+  margin: 18px 0 22px;
+}
+.profile-view-switch button {
+  border-radius: 6px 6px 0 0;
+  min-width: 120px;
+  margin-bottom: 0;
+}
+.dossier-layout {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(190px, 0.8fr) minmax(300px, 1.4fr) minmax(230px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.dossier-layout .portrait-card {
+  padding: 7px;
+  border-radius: 9px;
+}
+.dossier-layout .portrait-card > img {
+  aspect-ratio: 3/4;
+  border-radius: 5px;
+}
+.dossier-layout .portrait-card h1 {
+  font-size: 26px;
+  padding: 16px 12px 6px;
+}
+.dossier-layout .portrait-card > p {
+  font-size: 14px;
+  line-height: 1.8;
+  padding: 8px 12px;
+}
+.dossier-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  margin: 8px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+}
+.dossier-layout .dossier-meta span {
+  padding: 0;
+}
+.dossier-appearance {
+  padding: 12px;
+}
+.dossier-appearance p {
+  padding: 0;
+  line-height: 1.8;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+.dossier-layout .notebook-panel {
+  padding: 20px;
+  margin-bottom: 16px;
+  background: #fffdfa9c;
+}
+.dossier-layout h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 20px;
+  font-weight: 600;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.dossier-layout h2 svg {
+  color: #657957;
+  flex-shrink: 0;
+}
+.dossier-layout article p {
+  font-size: 16px;
+  line-height: 1.95;
+  color: #404738;
+}
+.dossier-layout h3 {
+  font-size: 13px;
+  color: #7d876f;
+  margin: 16px 0 6px;
+}
+.dossier-layout .dossier-note {
+  background: #f8f1dd;
+}
+.character-shell > .character-editor {
+  width: min(100%, 1100px);
+  margin: 24px auto;
+  border-radius: 9px;
+  padding: 28px;
+  box-shadow: none;
+}
+.character-editor > h1 {
+  font-size: 24px;
+}
+.character-status {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  background: var(--paper);
+  color: #596e46;
+}
+.character-status:empty {
+  display: none;
+}
+
+/* 写作阶段拥有章节目录，其余阶段保持较宽的规划画布。 */
+.novel-shell[data-writing='true'] {
+  grid-template-columns: 190px minmax(0, 1fr) 280px;
+}
+.novel-chapter-rail {
+  grid-column: 1;
+  grid-row: 3;
+  padding: 20px 14px;
+  overflow: auto;
+  border-right: 1px solid var(--rule);
+  background: #f6f4ed;
+}
+.novel-chapter-rail h2 {
+  font-size: 20px;
+  padding: 0 8px 18px;
+}
+.novel-chapter-rail button {
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+  margin-bottom: 8px;
+  padding: 12px;
+}
+.novel-chapter-rail small {
+  display: block;
+  font-size: 10px;
+  color: #838a7b;
+  margin-bottom: 5px;
+}
+.novel-chapter-rail [aria-current] {
+  background: var(--sage-soft);
+  color: #435538;
+}
+.novel-shell[data-writing='true'] .novel-main {
+  grid-column: 2;
+  padding: 24px;
+}
+.novel-shell[data-writing='true'] .novel-assistant {
+  grid-column: 3;
+}
+.novel-shell[data-writing='true'] .tiptap {
+  font-family: Georgia, 'Songti SC', 'SimSun', serif;
+  font-size: 18px;
+  line-height: 2.1;
+}
+@media (max-width: 1250px) {
+  .gallery-layout {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+  .character-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dossier-layout {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .dossier-context {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+@media (max-width: 1150px) {
+  .novel-chapter-rail {
+    border-bottom: 1px solid var(--rule);
+  }
+  .novel-chapter-rail button {
+    width: auto;
+    margin-right: 8px;
+  }
+}
+@media (max-width: 850px) {
+  .character-shell {
+    padding: 0 18px 18px;
+  }
+  .character-hero {
+    align-items: start;
+    flex-direction: column;
+  }
+  .gallery-layout,
+  .dossier-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gallery-preview {
+    display: none;
+  }
+  .dossier-layout .portrait-card {
+    max-width: 320px;
+  }
+  .dossier-context {
+    grid-column: auto;
+    grid-template-columns: 1fr;
+  }
+  .gallery-search {
+    margin-left: 0;
+  }
+}
+
+/* 参考稿的共同层级：水彩页眉、纸张正文和安静的辅助栏。 */
+.graph-workbench > div:first-child,
+.timeline-workbench > div:first-child {
+  min-height: 112px;
+  padding: 24px;
+  flex-wrap: wrap;
+  gap: 16px;
+  background:
+    linear-gradient(90deg, #faf8f3, #faf8f380),
+    url('../assets/ui/harbor-watercolor.png') right center/cover;
+}
+.graph-workbench > div:first-child h2,
+.timeline-workbench > div:first-child h2 {
+  font:
+    30px Georgia,
+    'Songti SC',
+    serif;
+}
+.graph-node-label {
+  fill: #394532;
+}
+.graph-inspector {
+  width: 260px;
+}
+.world-document {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 18px !important;
+}
+.world-document > * {
+  grid-column: 1 !important;
+  grid-row: auto !important;
+  margin: 0 !important;
+}
+.world-document .world-document-cover {
+  height: 220px;
+}
+.world-document .world-document-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.world-document-title,
+.world-document-summary,
+.world-document-body {
+  background: var(--sheet) !important;
+  box-shadow: none !important;
+  border-color: var(--rule) !important;
+}
+.world-document-title {
+  padding: 12px 20px !important;
+}
+.world-document-title input {
+  font:
+    30px Georgia,
+    'Songti SC',
+    serif !important;
+  border-color: transparent !important;
+  background: transparent !important;
+}
+.world-document-summary textarea {
+  background: transparent !important;
+  border-color: transparent !important;
+  font-size: 16px;
+  line-height: 1.9;
+}
+.studio-card,
+.novel-card {
+  border-color: var(--rule);
+  box-shadow: 0 3px 16px #444b3006;
+}
+.workshop-draft .studio-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.workshop-draft .studio-fields > label:first-child,
+.workshop-draft .studio-fields > label:has(textarea[rows='5']) {
+  grid-column: 1 / -1;
+}
+.studio-workshop fieldset {
+  border: 0;
+  padding: 0;
+}
+.studio-workshop fieldset > label {
+  display: block;
+  padding: 20px 0;
+  border-top: 1px solid var(--rule);
+  margin-top: 18px;
+}
+.studio-workshop fieldset > p {
+  line-height: 1.9;
+  color: var(--muted);
+}
+.studio-workshop select {
+  min-height: 44px;
+}
+@media (max-width: 1100px) {
+  .workshop-draft .studio-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .graph-inspector {
+    width: 200px;
+  }
+}
+
+.timeline-view-controls {
+  display: flex;
+  gap: 4px;
+  align-self: flex-start;
+  margin: 12px 24px 0;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--sheet);
+}
+.timeline-view-controls button {
+  padding: 7px 18px;
+  border-radius: 5px;
+}
+.timeline-view-controls button[aria-pressed='true'] {
+  color: white;
+  background: var(--sage);
+}
+.timeline-horizontal {
+  min-width: 0;
+  overflow: auto;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.graph-selected-entry {
+  margin: 16px 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.graph-selected-entry h3 {
+  font:
+    23px Georgia,
+    'Songti SC',
+    serif;
+  margin: 10px 0;
+}
+.graph-selected-entry p {
+  line-height: 1.8;
+}
+
+.timeline-event-detail {
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--rule);
+}
+.timeline-event-detail h3 {
+  font:
+    22px Georgia,
+    'Songti SC',
+    serif;
+  margin: 12px 0;
+}
+.timeline-event-detail p {
+  line-height: 1.8;
+  color: var(--muted);
+}

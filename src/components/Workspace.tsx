@@ -1,3 +1,4 @@
+import { WorldEntryReader } from './WorldEntryReader'
 import { t, useLanguage, getLanguage, message } from '@/lib/i18n'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useStore } from '@/store'
@@ -133,10 +134,12 @@ const COLOR_PALETTE = [
 export function Workspace({
   onOpenNovel,
   profile = 'free',
+  initialView = 'editor',
   onExit,
 }: {
   onOpenNovel?: () => void
   profile?: CreationMode
+  initialView?: 'editor' | 'graph' | 'timeline'
   onExit?: () => void
 }) {
   const language = useLanguage()
@@ -183,6 +186,7 @@ export function Workspace({
   const [expandedEditorTypes, setExpandedEditorTypes] = useState<Set<EntryType>>(
     new Set(['character', 'location']),
   )
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null)
   const [entryTitle, setEntryTitle] = useState('')
   const [entrySummary, setEntrySummary] = useState('')
   const [entryContent, setEntryContent] = useState('')
@@ -202,7 +206,7 @@ export function Workspace({
   const [newRelationNote, setNewRelationNote] = useState('')
   const [activeView, setActiveView] = useState<
     'editor' | 'wiki' | 'map' | 'graph' | 'timeline' | 'template' | 'export' | 'collab' | 'card'
-  >('editor')
+  >(initialView)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const selectedEntry = entries.find((entry) => entry.id === selectedEntryId)
@@ -293,6 +297,12 @@ export function Workspace({
   const handleSelectEntry = async (id: string | null) => {
     await flushDraft()
     selectEntry(id)
+    setEditingEntryId(null)
+  }
+
+  const openEntryReader = async (id: string) => {
+    await handleSelectEntry(id)
+    setActiveView('editor')
   }
 
   const handleViewChange = async (view: typeof activeView) => {
@@ -1163,10 +1173,50 @@ export function Workspace({
                   </div>
                 </section>
               )}
-              {selectedEntry ? (
-                <div className="editor-canvas max-w-4xl mx-auto space-y-6">
+              {selectedEntry && editingEntryId !== selectedEntry.id ? (
+                <WorldEntryReader
+                  entry={selectedEntry}
+                  cover={selectedCoverSource}
+                  tags={entryTags.map((tag) => tag.name)}
+                  facts={applicableSchemas.flatMap((schema) => {
+                    const value = getFieldValue(schema.id)
+                    return value == null || value === ''
+                      ? []
+                      : [
+                          {
+                            label:
+                              BUILTIN_FIELD_SCHEMAS.find((item) => item.id === schema.id)?.label ||
+                              schema.label,
+                            value: Array.isArray(value) ? value.join(', ') : String(value),
+                          },
+                        ]
+                  })}
+                  related={entryRelations.flatMap((relation) => {
+                    const otherId =
+                      relation.sourceEntryId === selectedEntry.id
+                        ? relation.targetEntryId
+                        : relation.sourceEntryId
+                    const entry = entries.find((item) => item.id === otherId)
+                    return entry
+                      ? [{ id: relation.id, entry, type: relation.type, cover: getEntryCoverSource(entry) }]
+                      : []
+                  })}
+                  onEdit={() => setEditingEntryId(selectedEntry.id)}
+                  onSelect={(id) => void handleSelectEntry(id)}
+                />
+              ) : selectedEntry ? (
+                <div className="editor-canvas world-document max-w-4xl mx-auto space-y-6">
+                  <div>
+                    <button
+                      type="button"
+                      className="rounded-lg border border-slate-300 px-4 py-2"
+                      onClick={() => void flushDraft().then(() => setEditingEntryId(null))}
+                    >
+                      {t('返回阅读')}
+                    </button>
+                  </div>
                   {selectedCoverSource && (
-                    <div className="relative overflow-hidden rounded-xl border border-white/10 bg-slate-950/60">
+                    <div className="world-document-cover relative overflow-hidden rounded-xl border border-white/10 bg-slate-950/60">
                       <img
                         src={selectedCoverSource}
                         alt={t('封面图')}
@@ -1183,7 +1233,7 @@ export function Workspace({
                     </div>
                   )}
 
-                  <div className="bg-slate-800/50 rounded-xl border border-white/10 p-6">
+                  <div className="world-document-title bg-slate-800/50 rounded-xl border border-white/10 p-6">
                     <label className="block text-sm font-medium text-slate-400 mb-2">{t('标题')}</label>
                     <input
                       type="text"
@@ -1194,7 +1244,7 @@ export function Workspace({
                     />
                   </div>
 
-                  <div className="bg-slate-800/50 rounded-xl border border-white/10 p-6">
+                  <div className="world-document-summary bg-slate-800/50 rounded-xl border border-white/10 p-6">
                     <label className="block text-sm font-medium text-slate-400 mb-2">{t('摘要')}</label>
                     <textarea
                       value={entrySummary}
@@ -1206,7 +1256,7 @@ export function Workspace({
                     />
                   </div>
 
-                  <div className="bg-slate-800/50 rounded-xl border border-white/10 p-6">
+                  <div className="world-document-body bg-slate-800/50 rounded-xl border border-white/10 p-6">
                     <label className="block text-sm font-medium text-slate-400 mb-2">{t('内容')}</label>
                     <MarkdownEditor
                       content={entryContent}
@@ -1472,11 +1522,11 @@ export function Workspace({
           ) : activeView === 'wiki' ? (
             <WikiView />
           ) : activeView === 'map' ? (
-            <MapView />
+            <MapView onOpenEntry={(id) => void openEntryReader(id)} />
           ) : activeView === 'graph' ? (
-            <GraphView />
+            <GraphView onOpenEntry={(id) => void openEntryReader(id)} />
           ) : activeView === 'timeline' ? (
-            <TimelineView />
+            <TimelineView onOpenEntry={(id) => void openEntryReader(id)} />
           ) : activeView === 'template' ? (
             <TemplateManager />
           ) : activeView === 'export' ? (

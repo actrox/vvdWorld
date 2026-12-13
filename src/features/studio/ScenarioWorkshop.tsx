@@ -26,7 +26,7 @@ export function ScenarioWorkshop({
     }
   }
   return (
-    <section className="studio-card studio-workshop">
+    <section id="workshop-scenario" className="studio-card studio-workshop">
       <h2>{t('角色场景卡')}</h2>
       <p>{t('把当前角色、收藏角色、场景、开场白和世界书保存为一套可复用的场景卡。')}</p>
       <fieldset disabled={disabled}>
@@ -114,6 +114,7 @@ export function ScenarioWorkshop({
                   if (!exists && (doc.scenarios?.length || 0) >= 100) throw new Error(t('场景卡最多 100 张'))
                   change((d) => ({
                     ...d,
+                    cardSource: pending.cards[0]?.source,
                     drafts: {
                       ...d.drafts,
                       tavern: {

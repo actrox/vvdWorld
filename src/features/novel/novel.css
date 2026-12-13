@@ -3,8 +3,8 @@
   display: grid;
   grid-template-columns: 212px minmax(0, 1fr) 330px;
   grid-template-rows: 76px minmax(0, 1fr);
-  background: #111820;
-  color: #dfe5ea;
+  background: #ffffff;
+  color: #243449;
   font-family: Inter, 'Microsoft YaHei', sans-serif;
   font-size: 13px;
   --novel-border: #ffffff12;
@@ -24,13 +24,13 @@
   transition:
     background 0.15s,
     color 0.15s;
-  color: #b8c3ce;
+  color: #42546b;
   font-size: 12px;
   cursor: pointer;
 }
 .novel-shell button:hover {
-  background: #ffffff0a;
-  color: #fff;
+  background: #e9eef5;
+  color: #243449;
 }
 .novel-shell button:disabled {
   opacity: 0.45;
@@ -54,7 +54,7 @@
 .novel-shell .novel-secondary {
   border: 1px solid #e7c48b40;
   background: #e7c48b0a;
-  color: #e7c48b;
+  color: #7e581b;
   padding: 9px 12px;
 }
 .novel-topbar {
@@ -64,7 +64,7 @@
   gap: 30px;
   border-bottom: 1px solid var(--novel-border);
   padding: 0 24px;
-  background: #131c25;
+  background: #ffffff;
 }
 .novel-topbar .novel-brand {
   gap: 11px;
@@ -82,7 +82,7 @@
   font-size: 10px;
   font-weight: 400;
   letter-spacing: 2px;
-  color: #8e9aa8;
+  color: #42546b;
   margin-top: 3px;
 }
 .novel-project-name {
@@ -90,12 +90,12 @@
   gap: 8px;
   align-items: center;
   min-width: 0;
-  color: #8493a0;
+  color: #42546b;
   font-size: 11px;
   flex: 1;
 }
 .novel-project-name:first-letter {
-  color: #e3e8ef;
+  color: #243449;
 }
 .novel-local-dot {
   width: 5px;
@@ -123,13 +123,13 @@
 .novel-shell h1 {
   font-size: 30px;
   letter-spacing: 1px;
-  color: #f0ede5;
+  color: #243449;
   font-weight: 600;
   margin: 8px 0;
 }
 .novel-shell h2 {
   font-size: 16px;
-  color: #e7e9e7;
+  color: #243449;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -137,7 +137,7 @@
 }
 .novel-shell h3 {
   font-size: 15px;
-  color: #e8e7e3;
+  color: #243449;
   font-weight: 600;
   margin: 10px 0;
 }
@@ -148,7 +148,7 @@
 .novel-sidebar {
   padding: 30px 14px 20px;
   border-right: 1px solid var(--novel-border);
-  background: #121b24;
+  background: #ffffff;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -158,7 +158,7 @@
   font-size: 11px;
   letter-spacing: 1.5px;
   padding: 0 12px 20px;
-  color: #9aa8b6;
+  color: #42546b;
   display: flex;
   justify-content: space-between;
 }
@@ -179,7 +179,7 @@
   padding: 13px 10px;
   border: 1px solid transparent;
   border-radius: 9px;
-  color: #a4b0bb;
+  color: #42546b;
   position: relative;
 }
 .novel-sidebar nav button small {
@@ -191,10 +191,10 @@
 .novel-sidebar nav button.active {
   background: linear-gradient(110deg, #e7c48b13, #e7c48b04);
   border-color: #e7c48b25;
-  color: #e7c48b;
+  color: #7e581b;
 }
 .novel-sidebar nav button.active small {
-  color: #bca780;
+  color: #645435;
 }
 .novel-step-number {
   font-size: 11px;
@@ -202,7 +202,7 @@
   color: #586878;
 }
 .active .novel-step-number {
-  color: #e7c48b;
+  color: #7e581b;
 }
 .novel-sidebar b {
   font-size: 10px;
@@ -225,7 +225,7 @@
 }
 .novel-sidebar-bottom strong {
   font-size: 18px;
-  color: #c3cbd1;
+  color: #42546b;
   font-weight: 500;
 }
 .novel-sidebar-bottom strong:nth-of-type(2) {
@@ -237,7 +237,7 @@
 .novel-main {
   overflow: auto;
   padding: 36px 38px 24px;
-  background: radial-gradient(ellipse at 30% 0%, #24334235, transparent 60%);
+  background: radial-gradient(ellipse at 30% 0%, #ffffff, transparent 60%);
 }
 .novel-page-heading {
   margin-bottom: 28px;
@@ -245,25 +245,25 @@
 .novel-eyebrow {
   font-size: 10px;
   letter-spacing: 2px;
-  color: #a9916b;
+  color: #42546b;
 }
 .novel-page-heading p {
   font-size: 12px;
-  color: #8897a4;
+  color: #42546b;
   margin-top: 3px;
 }
 .novel-pill {
   display: inline-block;
   font-size: 10px;
   border: 1px solid #ffffff12;
-  color: #a4b0bb;
+  color: #42546b;
   border-radius: 20px;
   padding: 4px 9px;
   white-space: nowrap;
 }
 .novel-card {
   padding: 22px;
-  background: #18222c;
+  background: #ffffff;
   border: 1px solid var(--novel-border);
   border-radius: 12px;
   margin-bottom: 18px;
@@ -292,14 +292,14 @@
   flex-direction: column;
   gap: 9px;
   font-size: 12px;
-  color: #aebbc6;
+  color: #42546b;
   margin: 12px 0;
 }
 .novel-shell input:not([type='checkbox']),
 .novel-shell textarea,
 .novel-shell select {
-  background: #101921;
-  color: #dfe5ea;
+  background: #ffffff;
+  color: #243449;
   border: 1px solid #ffffff16;
   border-radius: 7px;
   padding: 11px 12px;
@@ -323,7 +323,7 @@
   color: #637482;
 }
 .novel-shell .novel-idea-input {
-  background: #141e28;
+  background: #ffffff;
   min-height: 230px;
   font-size: 16px;
   line-height: 2.1;
@@ -340,14 +340,14 @@
   display: flex;
   gap: 14px;
   padding: 19px;
-  color: #c2ab86;
+  color: #665233;
   border: 1px dashed #e7c48b25;
   border-radius: 10px;
   margin-top: 6px;
 }
 .novel-path-note p {
   font-size: 12px;
-  color: #8495a3;
+  color: #42546b;
   margin-bottom: 0;
 }
 .novel-step-footer {
@@ -359,7 +359,7 @@
 }
 .novel-setting-excerpt {
   font-size: 12px;
-  color: #8e9da9;
+  color: #42546b;
   white-space: pre-wrap;
   max-height: 125px;
   overflow: auto;
@@ -372,7 +372,7 @@
   margin: 8px 0;
 }
 .novel-check input {
-  accent-color: #e7c48b;
+  accent-color: #7e581b;
   width: 14px;
   height: 14px;
   flex-shrink: 0;
@@ -381,13 +381,13 @@
   flex: 1;
 }
 .novel-shell .novel-chapter-name {
-  color: #e0e6eb;
+  color: #243449;
   font-size: 15px;
   padding: 0;
 }
 .novel-chapter-name span {
   font-size: 11px;
-  color: #b69e78;
+  color: #42546b;
   margin-right: 8px;
 }
 .novel-chapter-list {
@@ -400,7 +400,7 @@
   flex-direction: column;
   justify-content: center;
   min-height: 260px;
-  color: #8e9eab;
+  color: #42546b;
 }
 .novel-empty h2 {
   margin-top: 18px;
@@ -413,7 +413,7 @@
 }
 .novel-shell summary {
   font-size: 12px;
-  color: #a4b3bf;
+  color: #42546b;
   cursor: pointer;
   padding: 4px 0;
   display: flex;
@@ -423,7 +423,7 @@
 }
 .novel-shell .rich-editor {
   border-color: #ffffff10;
-  background: #141e27;
+  background: #ffffff;
   margin-top: 16px;
 }
 .novel-shell .ProseMirror {
@@ -431,14 +431,14 @@
   outline: none;
   font-size: 16px;
   line-height: 2;
-  color: #dbe1e5;
+  color: #243449;
 }
 .novel-shell .ProseMirror p {
   margin: 0 0 16px;
 }
 .novel-shell .editor-toolbar {
   flex-wrap: wrap;
-  background: #ffffff03;
+  background: #e9eef5;
 }
 .novel-shell .editor-toolbar button {
   padding: 6px;
@@ -456,7 +456,7 @@
   overflow: auto;
   border-left: 1px solid var(--novel-border);
   padding: 26px 20px;
-  background: #141e27;
+  background: #ffffff;
 }
 .novel-assistant-heading {
   display: flex;
@@ -487,7 +487,7 @@
   border: 1px solid var(--novel-border);
   border-radius: 8px;
   padding: 9px 11px;
-  background: #10192155;
+  background: #ffffff;
 }
 .novel-context summary {
   font-size: 11px;
@@ -503,7 +503,7 @@
   max-height: 230px;
   overflow: auto;
   word-break: break-word;
-  color: #8f9eaa;
+  color: #42546b;
   line-height: 1.7;
   margin-top: 12px;
 }
@@ -528,7 +528,7 @@
   max-height: 400px;
   overflow: auto;
   padding: 13px;
-  background: #101922;
+  background: #ffffff;
   border-radius: 7px;
   margin: 14px 0;
 }
@@ -547,13 +547,13 @@
 }
 .novel-candidate-cards article {
   padding: 13px;
-  background: #101922;
+  background: #ffffff;
   border: 1px solid #ffffff0d;
   border-radius: 8px;
   margin-bottom: 10px;
 }
 .novel-candidate-cards article small {
-  color: #bba27b;
+  color: #655234;
   font-size: 10px;
 }
 .novel-candidate-cards article h3 {
@@ -567,7 +567,7 @@
 .novel-result-empty p {
   font-size: 11px;
   line-height: 2;
-  color: #697d8c;
+  color: #42546b;
 }
 .novel-assistant-footnote {
   font-size: 10px;
@@ -585,25 +585,25 @@
 }
 .novel-history-item small {
   font-size: 10px;
-  color: #6e8392;
+  color: #42546b;
 }
 .novel-error {
-  color: #f3a6a0 !important;
+  color: #7e221b !important;
 }
 .novel-error-box {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #f5b4ad;
+  color: #7e241b;
   background: #b642421c;
-  border: 1px solid #b6424255;
+  border: 1px solid #d8e1eb;
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 18px;
   line-height: 1.8;
 }
 .novel-notice {
-  color: #d2bc94;
+  color: #6c562d;
   border: 1px solid #e7c48b25;
   background: #e7c48b09;
   border-radius: 8px;
@@ -620,7 +620,7 @@
   position: fixed;
   z-index: 80;
   inset: 0;
-  background: #040a12b8;
+  background: #f3f6fa;
   backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
@@ -628,7 +628,7 @@
   padding: 30px;
 }
 .novel-modal {
-  background: #18232e;
+  background: #ffffff;
   border: 1px solid #ffffff20;
   border-radius: 15px;
   width: 560px;
@@ -665,7 +665,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  color: #e7c48b;
+  color: #7e581b;
 }
 .novel-version-list {
   max-height: 330px;
@@ -679,7 +679,7 @@
 .novel-version-list small {
   display: block;
   font-size: 10px;
-  color: #899cab;
+  color: #42546b;
   margin-top: 4px;
 }
 .novel-sr-only {
@@ -769,7 +769,7 @@
 .creative-seed {
   margin: 16px 0;
   padding: 12px;
-  border: 1px solid #334653;
+  border: 1px solid #d8e1eb;
   border-radius: 10px;
 }
 .creative-seed input {

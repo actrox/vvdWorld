@@ -63,6 +63,11 @@ function render(next) {
   $('room').hidden = false
   $('title').textContent = state.title
   $('scene').textContent = state.scene
+  const image = $('sceneImage')
+  image.hidden = !state.sceneImage
+  if (state.sceneImage) {
+    if (image.getAttribute('src') !== state.sceneImage) image.src = state.sceneImage
+  } else image.removeAttribute('src')
   $('pauseStatus').textContent = state.paused
     ? tr('角色扮演已暂停，可使用场外交流。', 'Roleplay is paused. OOC chat is available.')
     : state.automation?.busy

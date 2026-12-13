@@ -25,6 +25,7 @@ export interface Room {
   port: number
   locked: boolean
   scene: string
+  sceneImage?: string
   players: Player[]
   handouts: { id: string; title: string; content: string }[]
   initiative: { playerId: string; name: string; value: number }[]

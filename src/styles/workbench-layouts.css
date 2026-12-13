@@ -1,0 +1,1171 @@
+/* 页面布局独立于主题颜色；各工作台通过语义类声明内容区域。 */
+/* 房间开场优先设置，进行中优先对话；后台自动互动始终可访问。 */
+.lan-workspace {
+  max-width: none;
+  padding: 28px;
+}
+.lan-workspace > header {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 24px;
+  gap: 20px;
+}
+.lan-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 22px;
+  align-items: start;
+}
+.lan-dashboard section {
+  margin: 0;
+  min-width: 0;
+  padding: 24px;
+}
+.lan-setup-panel {
+  grid-column: 1;
+  grid-row: 1;
+}
+.lan-automation-panel {
+  grid-column: 2;
+  grid-row: 1;
+}
+.lan-history-panel {
+  grid-column: 1 / -1;
+}
+.lan-dashboard[data-active-room='true'] .lan-automation-panel {
+  grid-row: 3;
+}
+.lan-invite {
+  grid-column: 1 / -1;
+  background: linear-gradient(120deg, #e9eedf, #fffefa) !important;
+}
+.lan-addresses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.lan-addresses p {
+  margin: 0;
+  padding: 7px 10px;
+  background: #fffefa;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.lan-live-grid {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 22px;
+}
+.lan-scene-grid {
+  grid-column: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.lan-messages {
+  height: 420px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.lan-messages > p {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--sheet);
+  line-height: 1.8;
+}
+.lan-messages small {
+  float: right;
+  font-size: 11px;
+  color: var(--muted);
+}
+.lan-workspace h2 {
+  color: #46573b;
+}
+.lan-workspace input,
+.lan-workspace textarea,
+.lan-workspace select {
+  max-width: 100%;
+  background: var(--sheet);
+  border-color: var(--rule);
+}
+.lan-workspace button {
+  border: 1px solid var(--rule);
+  margin-left: 0;
+}
+.lan-setup-panel > button {
+  background: var(--sage);
+  color: white;
+  width: 100%;
+  padding: 12px;
+}
+.lan-history-panel details {
+  border-top: 1px solid var(--rule);
+  padding: 14px 0;
+}
+.lan-history-panel pre {
+  max-height: 360px;
+  overflow: auto;
+}
+
+/* 地图与关系画布保持同样的信息方向：画布在左，地点目录在右。 */
+.map-workbench {
+  background: var(--paper) !important;
+}
+.map-workbench > div:first-child {
+  padding: 20px 24px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.map-layout {
+  gap: 18px;
+  padding: 18px;
+}
+.map-index {
+  order: 2;
+  width: 230px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--sheet);
+  flex-shrink: 0;
+}
+.map-canvas {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: #edf0e6 !important;
+}
+
+/* 首页从宣传面板改为书架：顶部简介，左侧操作，右侧最近项目。 */
+.welcome-shell {
+  padding: 56px 32px 32px;
+  background: var(--paper);
+  align-items: start;
+  overflow: auto;
+}
+.welcome-panel {
+  width: min(1180px, 100%);
+  grid-template-columns: 380px minmax(0, 1fr);
+  min-height: 0;
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  background: var(--sheet);
+  box-shadow: 0 12px 36px #414b3210;
+}
+.welcome-copy {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 24px 50px;
+  padding: 32px 40px;
+  border-right: 0;
+  border-bottom: 1px solid var(--rule);
+  background: linear-gradient(115deg, #f1f2e8, #faf8f3);
+}
+.welcome-copy .brand-lockup {
+  grid-column: 1 / -1;
+}
+.welcome-hero {
+  margin: 0;
+  max-width: none;
+}
+.welcome-hero h1 {
+  font-size: clamp(26px, 2.5vw, 34px);
+  line-height: 1.35;
+  margin: 14px 0;
+}
+.welcome-hero > p {
+  max-width: 660px;
+  margin-top: 8px;
+}
+.welcome-hero h1 br {
+  display: initial;
+}
+.welcome-hero .eyebrow {
+  margin: 8px 0 0;
+}
+.welcome-hero > p:last-child {
+  display: none;
+}
+.welcome-copy .welcome-stats {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-self: center;
+  border: 0;
+}
+.welcome-stats > div {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.welcome-stats strong {
+  min-width: 45px;
+  font-size: 26px;
+}
+.welcome-actions {
+  padding: 30px;
+  justify-content: flex-start;
+  border-right: 1px solid var(--rule);
+}
+.welcome-recent {
+  padding: 30px;
+  border: 0;
+  min-width: 0;
+}
+.welcome-recent .recent-list {
+  max-height: 430px;
+}
+.welcome-recent-empty {
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  text-align: center;
+  gap: 16px;
+  min-height: 320px;
+}
+.welcome-recent-empty h2 {
+  color: var(--ink);
+  font-size: 24px;
+}
+.welcome-recent-empty p {
+  font-size: 14px;
+}
+.project-action {
+  padding: 18px;
+  border-color: var(--rule);
+}
+.project-action-primary {
+  background: var(--sage-soft);
+}
+.mode-picker {
+  max-width: 1180px;
+  margin: auto;
+}
+
+@media (max-width: 1150px) {
+  .lan-dashboard,
+  .lan-live-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lan-dashboard .lan-automation-panel,
+  .lan-dashboard[data-active-room='true'] .lan-automation-panel {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .map-layout {
+    flex-direction: column;
+  }
+  .map-canvas {
+    min-height: 280px;
+  }
+  .map-index {
+    width: 100%;
+    max-height: 180px;
+  }
+}
+@media (max-width: 850px) {
+  .welcome-panel,
+  .welcome-copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .welcome-copy {
+    padding: 24px;
+  }
+  .welcome-copy .welcome-stats {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .welcome-actions {
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .lan-workspace {
+    padding: 18px;
+  }
+}
+.workshop-section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 12px 28px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--sheet);
+}
+.workshop-section-nav button {
+  gap: 10px;
+  border: 0;
+  padding: 10px 16px;
+}
+.workshop-section-nav button span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.workshop-section-nav button[aria-current] {
+  background: var(--sage-soft);
+  color: #415437;
+}
+.workshop-shell .studio-layout {
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+  padding: 20px;
+}
+.workshop-shell .studio-editor {
+  padding: 0 4px 32px;
+  min-width: 0;
+  scroll-padding-top: 8px;
+}
+.workshop-shell .studio-assistant {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 22px;
+}
+.workshop-shell .studio-card {
+  padding: 28px;
+  scroll-margin-top: 8px;
+}
+.workshop-draft .studio-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.workshop-draft .studio-fields > label:first-child {
+  grid-column: 1 / -1;
+}
+.workshop-draft textarea {
+  min-height: 140px;
+  line-height: 1.8;
+}
+.workshop-shell .studio-heading {
+  padding: 24px 28px;
+  align-items: center;
+}
+
+/* 世界观采用封面与基本资料并排、正文通栏的文档布局。 */
+.world-document {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+  max-width: 1100px;
+}
+.world-document > * {
+  grid-column: 1 / -1;
+  margin-top: 0 !important;
+  min-width: 0;
+}
+.world-document .world-document-cover {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  align-self: stretch;
+}
+.world-document-cover img {
+  height: 100%;
+  min-height: 240px;
+  max-height: 340px;
+  object-fit: cover;
+}
+.world-document .world-document-title {
+  grid-column: 2;
+  grid-row: 1;
+}
+.world-document .world-document-summary {
+  grid-column: 2;
+  grid-row: 2;
+}
+.world-document-body .tiptap {
+  min-height: 360px;
+  line-height: 1.95;
+}
+.workspace-topbar {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* 创作步骤改为顶部横向导航，正文与 AI 各自滚动。 */
+.novel-shell {
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+}
+.novel-topbar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-height: 76px;
+  flex-wrap: wrap;
+  padding: 14px 24px;
+}
+.novel-sidebar {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  position: static;
+  height: auto;
+  padding: 12px 24px;
+  border-right: 0;
+  border-bottom: 1px solid var(--rule);
+  overflow: auto;
+}
+.novel-sidebar-label {
+  padding: 0 0 8px;
+}
+.novel-sidebar nav {
+  flex-direction: row;
+  gap: 6px;
+}
+.novel-sidebar nav button {
+  flex: 1;
+  min-width: 100px;
+  padding: 10px;
+  gap: 8px;
+}
+.novel-sidebar nav button small {
+  display: none;
+}
+.novel-sidebar nav button.active {
+  background: var(--sage-soft);
+  color: #415437;
+  border-color: #cbd6bf;
+}
+.novel-sidebar-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.novel-sidebar-bottom p {
+  display: none;
+}
+.novel-sidebar-bottom strong {
+  font-size: 14px;
+}
+.novel-main {
+  grid-column: 1;
+  grid-row: 3;
+  min-width: 0;
+  overflow: auto;
+  padding: 28px clamp(20px, 3vw, 48px);
+}
+.novel-assistant {
+  grid-column: 2;
+  grid-row: 3;
+  max-height: none;
+  min-height: 0;
+  padding: 24px;
+  border-left: 1px solid var(--rule);
+  overflow: auto;
+}
+.novel-main .tiptap {
+  min-height: 400px;
+  line-height: 1.95;
+}
+
+/* 图例移到右侧，让画布紧邻目录；辅助信息不会挤进画布。 */
+.graph-layout {
+  min-height: 0;
+  gap: 18px;
+  padding: 18px;
+}
+.graph-inspector {
+  order: 2;
+  width: 200px;
+  flex-shrink: 0;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--sheet);
+}
+.graph-focus {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+}
+.graph-focus select {
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: var(--paper);
+}
+/* 纪元名称已在分组标题和侧栏呈现，避免覆盖时间轴的日期。 */
+.timeline-era-label {
+  display: none;
+}
+.graph-canvas {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background-color: var(--sheet);
+  background-image: radial-gradient(#d7dece 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.graph-workbench > div:first-child,
+.timeline-workbench > div:first-child {
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 20px 24px;
+}
+.timeline-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px;
+  min-height: 0;
+  flex: 1;
+  gap: 16px;
+  padding: 18px;
+}
+.timeline-index {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 20px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  overflow: auto;
+}
+.timeline-index h3 {
+  margin: 14px 0;
+  font-weight: 600;
+}
+.timeline-index p {
+  color: var(--muted);
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.timeline-index button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  text-align: left;
+  width: 100%;
+}
+.timeline-index button > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.timeline-index small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+}
+.timeline-scroll {
+  grid-column: 1;
+  grid-row: 1;
+  padding: 22px 8px;
+  min-width: 0;
+}
+.timeline-event-card {
+  box-shadow: 0 3px 12px #414b3208;
+  padding: 22px;
+}
+.timeline-workbench .bg-purple-500 {
+  background: var(--sage);
+}
+.graph-workbench,
+.timeline-workbench {
+  background: var(--paper) !important;
+}
+
+/* 小窗口改为上下排列，辅助功能继续可达，避免挤窄表单。 */
+@media (max-width: 1150px) {
+  .world-document {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .world-document .world-document-cover,
+  .world-document .world-document-title,
+  .world-document .world-document-summary {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .world-document-cover img {
+    height: 200px;
+    min-height: 0;
+  }
+  .workshop-shell .studio-layout {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+  .workshop-shell .studio-editor,
+  .workshop-shell .studio-assistant {
+    overflow: visible;
+  }
+  .workshop-shell .studio-assistant {
+    max-width: none;
+  }
+  .novel-shell {
+    display: block;
+    overflow: auto;
+  }
+  .novel-sidebar {
+    overflow: visible;
+  }
+  .novel-main {
+    grid-column: 1;
+    grid-row: 3;
+    overflow: visible;
+  }
+  .novel-assistant {
+    grid-column: 1;
+    grid-row: 4;
+    overflow: visible;
+    border-top: 1px solid var(--rule);
+  }
+  .novel-sidebar nav {
+    flex-wrap: wrap;
+  }
+  .graph-layout {
+    flex-direction: column;
+  }
+  .graph-canvas {
+    min-height: 300px;
+  }
+  .graph-inspector {
+    width: 100%;
+    max-height: 160px;
+  }
+  .timeline-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .timeline-index {
+    display: none;
+  } /* 顶部纪元管理仍提供相同入口。 */
+}
+@media (max-width: 850px) {
+  .workshop-draft .studio-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workshop-shell .studio-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .timeline-workbench > div:first-child > div {
+    flex-wrap: wrap;
+  }
+}
+
+/* 分区保留挂载，隐藏非当前页；未保存输入与候选继续由会话管理。 */
+.workshop-shell[data-section]:not([data-section='draft']) #workshop-draft,
+.workshop-shell[data-section]:not([data-section='library']) #workshop-library,
+.workshop-shell[data-section]:not([data-section='scenario']) #workshop-scenario,
+.workshop-shell[data-section]:not([data-section='book']) #workshop-book,
+.workshop-shell[data-section]:not([data-section='log']) #workshop-log,
+.workshop-shell[data-section]:not([data-section='scene']) #workshop-scene,
+.workshop-shell[data-section]:not([data-section='clues']) #workshop-clues,
+.workshop-shell[data-section]:not([data-section='session']) #workshop-session {
+  display: none;
+}
+.workshop-section-nav {
+  gap: 0;
+  padding: 16px 28px;
+}
+.workshop-section-nav button {
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  margin: 0;
+  min-width: 130px;
+  justify-content: center;
+}
+.workshop-section-nav button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.workshop-section-nav button:last-child {
+  border-radius: 0 7px 7px 0;
+}
+.workshop-section-nav button + button {
+  border-left: 0;
+}
+.workshop-section-nav button[aria-current] {
+  background: var(--sage);
+  color: #fffefa;
+}
+.workshop-section-nav button[aria-current] span {
+  color: #edf0e7;
+}
+.workshop-shell .studio-editor > .studio-card {
+  min-height: 100%;
+  margin-bottom: 0;
+}
+.workshop-draft .studio-fields {
+  gap: 22px;
+}
+.workshop-draft .studio-fields > label:first-child input {
+  font-size: 24px;
+  font-family: Georgia, 'Songti SC', serif;
+  padding: 14px;
+}
+@media (max-width: 850px) {
+  .workshop-section-nav {
+    gap: 6px;
+  }
+  .workshop-section-nav button {
+    min-width: 0;
+    border-radius: 6px !important;
+    border: 1px solid var(--rule) !important;
+  }
+}
+
+/* 对话采用场景横幅与书页消息，保留原有发布、掷骰和主持控制。 */
+.conversation-scene {
+  background:
+    linear-gradient(90deg, #faf8f3, #faf8f340),
+    url('../assets/ui/harbor-watercolor.png') right center/cover;
+  margin: -24px -24px 24px;
+  padding: 24px;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 9px 9px 0 0;
+}
+.conversation-scene > span {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: #7a886b;
+}
+.conversation-scene h2 {
+  font-size: 28px;
+  margin: 12px 0;
+}
+.conversation-scene p {
+  max-height: 96px;
+  overflow: auto;
+  line-height: 1.8;
+}
+.conversation-sheet .lan-messages {
+  height: 460px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.conversation-sheet .conversation-message {
+  position: relative;
+  padding: 20px 16px 20px 66px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  font-size: 16px;
+  line-height: 1.95;
+}
+.conversation-avatar {
+  position: absolute;
+  top: 22px;
+  left: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: #e6ebdb;
+  color: #526342;
+  border: 1px solid #cbd4bc;
+  border-radius: 50%;
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: 22px;
+}
+.conversation-message[data-kind='ooc'] {
+  opacity: 0.7;
+}
+.conversation-composer > textarea {
+  margin-top: 20px;
+  min-height: 110px;
+  padding: 18px;
+  background: #fffefa;
+  font-size: 16px;
+}
+.conversation-character {
+  padding-bottom: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--rule);
+}
+.conversation-character h2 {
+  font-size: 28px;
+  margin: 14px 0;
+}
+.conversation-character > p {
+  max-height: 220px;
+  overflow: auto;
+  line-height: 1.9;
+  white-space: pre-wrap;
+}
+.conversation-character summary {
+  cursor: pointer;
+  padding: 12px;
+  background: var(--sage-soft);
+  border-radius: 6px;
+}
+
+/* 连接资料按需展开，把首屏空间留给当前场景；资料卡按内容自然收尾。 */
+.lan-live-grid {
+  align-items: start;
+}
+.lan-dashboard .lan-invite {
+  padding: 16px 24px;
+}
+.lan-invite > h2 {
+  display: none;
+}
+.lan-invite > p {
+  display: inline-block;
+  margin: 0 24px 10px 0;
+}
+.conversation-connection {
+  margin-bottom: 12px;
+}
+.conversation-connection summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
+.conversation-connection .lan-addresses {
+  margin-top: 12px;
+}
+
+/* 主持页按公开场景、主持资料和副本库划分，字段沿用同一份备团草稿。 */
+.workshop-shell[data-workshop='trpg'] .studio-layout {
+  grid-template-columns: minmax(0, 1fr) 310px;
+}
+.trpg-scene-heading {
+  min-height: 150px;
+  padding: 24px;
+  margin: -24px -24px 20px;
+  background:
+    linear-gradient(90deg, #faf8f3, #faf8f350),
+    url('../assets/ui/harbor-watercolor.png') right center/cover;
+  border-bottom: 1px solid var(--rule);
+}
+.trpg-scene-heading h2 {
+  font:
+    32px Georgia,
+    'Songti SC',
+    serif;
+  margin: 12px 0;
+}
+.trpg-scene-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 20px;
+}
+.trpg-scene-main,
+.trpg-scene-aside {
+  min-width: 0;
+}
+.trpg-scene-workspace label,
+.trpg-clues-workspace label {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0 0 20px;
+}
+.trpg-scene-workspace textarea,
+.trpg-clues-workspace textarea {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 16px;
+  line-height: 1.8;
+  font-weight: 400;
+  background: #fffefa;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  resize: vertical;
+}
+.trpg-scene-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.trpg-scene-aside {
+  padding-left: 20px;
+  border-left: 1px solid var(--rule);
+}
+.trpg-clues-workspace > h2 {
+  margin: 12px 0 22px;
+}
+@media (max-width: 1100px) {
+  .trpg-scene-layout,
+  .trpg-scene-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .trpg-scene-aside {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* 侧栏只展示已有角色与当前草稿；实际掷骰进入房间操作。 */
+.trpg-host-panel {
+  padding-bottom: 22px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--rule);
+}
+.trpg-host-panel > h2 {
+  margin: 15px 0;
+  font:
+    21px Georgia,
+    'Songti SC',
+    serif;
+}
+.trpg-host-roster {
+  display: grid;
+  gap: 8px;
+  max-height: 240px;
+  overflow: auto;
+}
+.trpg-host-roster > div {
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--sheet);
+}
+.trpg-host-roster strong,
+.trpg-host-roster small {
+  display: block;
+}
+.trpg-host-roster small {
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.trpg-host-panel > p {
+  max-height: 100px;
+  overflow: auto;
+  line-height: 1.7;
+}
+.trpg-host-panel > button {
+  width: 100%;
+  margin-top: 12px;
+}
+
+/* 草稿段落直接组成卡片；线索勾选写回正文，便于下次打开继续主持。 */
+.trpg-reference-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+.trpg-reference-card {
+  min-width: 0;
+  padding: 18px !important;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.trpg-reference-card h3 {
+  font:
+    20px Georgia,
+    'Songti SC',
+    serif;
+  margin: 0 0 14px;
+}
+.trpg-scene-cards {
+  display: grid;
+  gap: 8px;
+  max-height: 260px;
+  overflow: auto;
+}
+.trpg-scene-cards button {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: var(--sheet);
+}
+.trpg-scene-cards button[aria-pressed='true'] {
+  border-color: var(--sage);
+  background: var(--sage-soft);
+}
+.trpg-scene-cards strong,
+.trpg-scene-cards small {
+  display: block;
+}
+.trpg-scene-cards small {
+  margin-top: 6px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.trpg-reference-card .trpg-clue-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 0;
+  margin: 0;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 400;
+}
+.trpg-clue-row input {
+  width: auto;
+  margin-top: 5px;
+}
+@media (max-width: 1100px) {
+  .trpg-reference-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 酒馆记录在左侧切换，当前房间资料与对话草稿继续保留。 */
+.lan-workspace [hidden] {
+  display: none !important;
+}
+.lan-workspace[data-room-mode='tavern'] .lan-live-grid {
+  grid-template-columns: minmax(150px, 0.26fr) minmax(0, 1fr) minmax(230px, 0.44fr);
+  gap: 16px;
+}
+.lan-dashboard .tavern-session-rail {
+  padding: 16px;
+}
+.tavern-session-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tavern-session-heading h2 {
+  margin-bottom: 0;
+}
+.tavern-session-rail button {
+  margin: 0;
+}
+.tavern-session-heading button {
+  padding: 7px;
+}
+.tavern-session-records {
+  display: grid;
+  gap: 6px;
+  max-height: 430px;
+  overflow: auto;
+}
+.tavern-session-rail button[aria-pressed] {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: start;
+  padding: 9px;
+}
+.tavern-session-rail > button {
+  margin-top: 12px;
+}
+.tavern-session-rail button svg {
+  flex-shrink: 0;
+}
+.tavern-session-rail button span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tavern-session-rail button small {
+  color: var(--muted);
+}
+.tavern-session-rail button[aria-pressed='true'] {
+  background: var(--sage-soft);
+  border-color: var(--sage);
+}
+.lan-workspace[data-room-mode='tavern'] .conversation-sheet .lan-messages {
+  height: clamp(200px, 29vh, 360px);
+}
+@media (max-width: 1150px) {
+  .lan-workspace[data-room-mode='tavern'] .lan-live-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(210px, 0.46fr);
+  }
+  .tavern-session-rail {
+    grid-column: 1 / -1;
+  }
+  .tavern-session-records {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    max-height: 130px;
+  }
+}
+@media (max-width: 900px) {
+  .lan-workspace[data-room-mode='tavern'] .lan-live-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 对话首屏缩短房间控制区，给消息和输入框留出空间。 */
+.lan-workspace[data-room-mode='tavern']:has(.lan-live-grid) > header {
+  padding-block: 10px 14px;
+  margin-bottom: 12px;
+}
+.lan-workspace[data-room-mode='tavern'] .lan-invite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 14px;
+}
+.lan-workspace[data-room-mode='tavern'] .lan-invite > p,
+.lan-workspace[data-room-mode='tavern'] .lan-invite > details,
+.lan-workspace[data-room-mode='tavern'] .lan-invite > button {
+  margin: 0;
+}
+.lan-workspace[data-room-mode='tavern'] .conversation-connection[open] {
+  order: 1;
+  flex-basis: 100%;
+}
+.lan-workspace[data-room-mode='tavern'] .conversation-scene {
+  padding-block: 16px;
+  margin-bottom: 14px;
+}
+
+/* 跑团侧栏状态来自当前房间，骰面按钮与表达式共用一份输入。 */
+.trpg-live-controls h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trpg-live-controls h2:not(:first-child) {
+  margin-top: 18px;
+}
+.trpg-host-roster {
+  grid-template-columns: minmax(0, 1fr);
+}
+.trpg-host-roster strong {
+  overflow-wrap: anywhere;
+}
+.trpg-live-controls .trpg-dice-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.trpg-live-controls .trpg-dice-presets button {
+  margin: 0;
+  padding: 5px 7px;
+}
+.trpg-live-controls .trpg-dice-presets button[aria-pressed='true'] {
+  background: var(--sage-soft);
+  border-color: var(--sage);
+}
+.trpg-live-controls .trpg-dice-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.trpg-live-controls .trpg-dice-form input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+}
+.trpg-live-controls .trpg-dice-form button {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+}
+.trpg-live-controls [role='status'] {
+  padding: 8px;
+  background: var(--sage-soft);
+  border-radius: 6px;
+}
+.trpg-initiative {
+  padding-inline-start: 22px;
+  list-style-type: decimal;
+}

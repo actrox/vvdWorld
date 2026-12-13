@@ -4,7 +4,7 @@
   padding: 28px;
   max-width: 1500px;
   margin: auto;
-  color: #e1e7eb;
+  color: #243449;
 }
 .lan-workspace header {
   display: flex;
@@ -16,7 +16,7 @@
 }
 .lan-workspace h2 {
   font-size: 19px;
-  color: #e4be7b;
+  color: #7e5a1b;
   margin-bottom: 12px;
 }
 .lan-workspace h3 {
@@ -25,18 +25,18 @@
 }
 .lan-workspace section {
   padding: 20px;
-  border: 1px solid #33424e;
-  background: #14202b;
+  border: 1px solid #d8e1eb;
+  background: #ffffff;
   border-radius: 12px;
   margin: 16px 0;
 }
 .lan-workspace p {
   margin: 10px 0;
-  color: #aebdca;
+  color: #42546b;
 }
 .lan-workspace button {
   padding: 8px 14px;
-  background: #364653;
+  background: #ffffff;
   border-radius: 7px;
   margin: 5px;
 }
@@ -50,11 +50,11 @@
 .lan-workspace input,
 .lan-workspace textarea,
 .lan-workspace select {
-  background: #0d1720;
-  border: 1px solid #40505e;
+  background: #f3f6fa;
+  border: 1px solid #d8e1eb;
   border-radius: 7px;
   padding: 9px;
-  color: white;
+  color: #243449;
 }
 .lan-workspace textarea {
   display: block;
@@ -79,7 +79,7 @@
 .lan-messages {
   height: 320px;
   overflow: auto;
-  background: #0a141d;
+  background: #f3f6fa;
   padding: 12px;
 }
 .lan-messages p,
@@ -90,7 +90,7 @@
 }
 .lan-invite strong {
   letter-spacing: 3px;
-  color: #e4be7b;
+  color: #7e5a1b;
 }
 @media (max-width: 900px) {
   .lan-grid {

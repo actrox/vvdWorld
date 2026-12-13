@@ -1,3 +1,4 @@
+import { previewCardSync, projectCard, type CardSource } from '@/modules/characters/domain/profile'
 import { useState } from 'react'
 import { t } from '@/lib/i18n'
 import { generateId } from '@/lib/utils'
@@ -15,7 +16,9 @@ export function TavernWorkshop({
   disabled: boolean
   onError: (error: string) => void
 }) {
-  const [pending, setPending] = useState<{ draft?: Draft; book: BookEntry[] } | null>(null)
+  const [pending, setPending] = useState<{ draft?: Draft; book: BookEntry[]; source?: CardSource } | null>(
+    null,
+  )
   const [scan, setScan] = useState('')
   const [selected, setSelected] = useState('')
   const field = (key: string, value: string) =>
@@ -31,10 +34,39 @@ export function TavernWorkshop({
       onError(e instanceof Error ? e.message : t('导入失败'))
     }
   }
+  const profile = doc.cardSource ? doc.characters?.[doc.cardSource.characterId] : undefined
+  const changes =
+    profile && doc.cardSource ? previewCardSync(doc.cardSource, doc.drafts.tavern, profile.fields) : []
+  const [choices, setChoices] = useState<Record<string, boolean>>({})
   return (
-    <section className="studio-card">
+    <section id="workshop-library" className="studio-card">
       <h2>{t('角色卡工坊')}</h2>
       <fieldset disabled={disabled}>
+        <label>
+          {t('从 OC 档案载入')}
+          <select
+            aria-label="从 OC 档案载入"
+            value={doc.cardSource?.characterId || ''}
+            onChange={(event) => {
+              const profile = doc.characters?.[event.target.value]
+              if (!profile) return
+              const base = projectCard(profile.fields)
+              change((d) => ({
+                ...d,
+                drafts: { ...d.drafts, tavern: { ...d.drafts.tavern, ...base } },
+                cardSource: { characterId: profile.id, revision: profile.revision, base },
+              }))
+              setChoices({})
+            }}
+          >
+            <option value="">{t('选择角色档案')}</option>
+            {Object.values(doc.characters || {}).map((profile) => (
+              <option key={profile.id} value={profile.id}>
+                {profile.fields.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <details>
           <summary>{t('角色卡扩展字段')}</summary>
           <div className="studio-fields">
@@ -53,6 +85,61 @@ export function TavernWorkshop({
             ))}
           </div>
         </details>
+        {doc.cardSource && (
+          <section>
+            <h3>{t('角色来源同步')}</h3>
+            <p>
+              {t('来源修订')}
+              {doc.cardSource.revision}
+              {t('/ 当前修订')}
+              {profile?.revision ?? '角色已删除'}
+            </p>
+            {changes.map((item) => (
+              <label key={item.key}>
+                <input
+                  type="checkbox"
+                  checked={choices[item.key] ?? !item.conflict}
+                  onChange={(event) => setChoices({ ...choices, [item.key]: event.target.checked })}
+                />
+                {item.key}
+                {item.conflict ? '（冲突，默认保留卡片）' : ''}
+                <pre>
+                  {t('原始：')}
+                  {item.before}
+                  {'\n'}
+                  {t('卡片：')}
+                  {item.current}
+                  {'\n'}
+                  {t('角色：')}
+                  {item.incoming}
+                </pre>
+              </label>
+            ))}
+            <button
+              disabled={!profile || profile.revision === doc.cardSource.revision}
+              onClick={() => {
+                if (!profile || !doc.cardSource) return
+                const updates = Object.fromEntries(
+                  changes
+                    .filter((item) => choices[item.key] ?? !item.conflict)
+                    .map((item) => [item.key, item.incoming]),
+                )
+                change((d) => ({
+                  ...d,
+                  drafts: { ...d.drafts, tavern: { ...d.drafts.tavern, ...updates } },
+                  cardSource: {
+                    characterId: profile.id,
+                    revision: profile.revision,
+                    base: projectCard(profile.fields),
+                  },
+                }))
+                setChoices({})
+              }}
+            >
+              {t('确认同步选择的字段')}
+            </button>
+          </section>
+        )}
         <h3>{t('导入与预览')}</h3>
         <p className="studio-muted">
           {t(
@@ -101,8 +188,10 @@ export function TavernWorkshop({
                 change((d) => ({
                   ...d,
                   drafts: pending.draft ? { ...d.drafts, tavern: pending.draft } : d.drafts,
+                  cardSource: pending.draft ? pending.source : d.cardSource,
                   book: pending.draft ? pending.book : [...d.book, ...pending.book],
                 }))
+                setChoices({})
                 setPending(null)
                 setSelected('')
               }}
@@ -127,6 +216,7 @@ export function TavernWorkshop({
                   ...(d.cards || []),
                   {
                     id: generateId('card'),
+                    source: d.cardSource,
                     draft: structuredClone(d.drafts.tavern),
                     book: structuredClone(d.book),
                   },
@@ -170,7 +260,12 @@ export function TavernWorkshop({
                 ...d,
                 cards: d.cards?.map((c) =>
                   c.id === selected
-                    ? { ...c, draft: structuredClone(d.drafts.tavern), book: structuredClone(d.book) }
+                    ? {
+                        ...c,
+                        source: d.cardSource,
+                        draft: structuredClone(d.drafts.tavern),
+                        book: structuredClone(d.book),
+                      }
                     : c,
                 ),
               }))

@@ -91,6 +91,7 @@ export function NovelWorkspace({
   const entries = useStore((s) => s.entries)
   const saveStatus = useStore((s) => s.saveStatus)
   const saveError = useStore((s) => s.saveError)
+  const [assistantView, setAssistantView] = useState<'ai' | 'sources'>('ai')
   const [settings, setSettings] = useState(false)
   const [history, setHistory] = useState(false)
   const instruction = doc.instructions?.[doc.step] || ''
@@ -174,7 +175,11 @@ export function NovelWorkspace({
     })
 
   return (
-    <div className="novel-shell">
+    <div
+      className="novel-shell"
+      data-writing={doc.step === 'write' || doc.step === 'review'}
+      data-assistant-view={assistantView}
+    >
       <header className="novel-topbar">
         <button
           className="novel-brand"
@@ -262,6 +267,28 @@ export function NovelWorkspace({
         </div>
       </aside>
 
+      {(doc.step === 'write' || doc.step === 'review') && (
+        <aside className="novel-chapter-rail">
+          <h2>{t('章节目录')}</h2>
+          {doc.chapters.map((item, index) => (
+            <button
+              key={item.id}
+              aria-current={chapter?.id === item.id ? 'page' : undefined}
+              onClick={() => change((d) => ({ ...d, selectedChapterId: item.id }))}
+            >
+              <FileText size={16} />
+              <span>
+                <small>{item.volume || String(index + 1).padStart(2, '0')}</small>
+                {item.title}
+              </span>
+            </button>
+          ))}
+          <button className="novel-secondary" onClick={session.addChapter}>
+            <Plus size={16} />
+            {t('手动新建章节')}
+          </button>
+        </aside>
+      )}
       <main ref={mainPane} className="novel-main">
         <div className="novel-page-heading">
           <div className="novel-eyebrow">CHAPTER OF CREATION / {String(stepIndex + 1).padStart(2, '0')}</div>
@@ -566,7 +593,7 @@ export function NovelWorkspace({
             )}
             {chapter && doc.step === 'write' && (
               <>
-                <section className="novel-card">
+                <section className="novel-card novel-writing-paper">
                   <div className="novel-row">
                     <h2>{chapter.title}</h2>
                     <div className="novel-actions">
@@ -906,221 +933,245 @@ export function NovelWorkspace({
       </main>
 
       <aside className="novel-assistant">
-        <div className="novel-assistant-heading">
-          <div>
-            <Sparkles size={19} />
-            <h2>{t('创作助手')}</h2>
-          </div>
-          <span className="novel-pill">AI</span>
-        </div>
-        <p className="novel-muted">{t('提供灵感与草稿，最终决定属于你。')}</p>
-        <p className="novel-muted">
-          {t('当前模型：')}
-          {session.progress && busy
-            ? session.progress.model
-            : session.activeSettings?.model || t('尚未配置，请打开 AI 设置')}
-        </p>
-        {chapter && ['write', 'review', 'canon'].includes(doc.step) && (
-          <details className="novel-context" open>
-            <summary>
-              {t('本章补充资料 ·')}
-              {chapter.entryIds.length}
-            </summary>
-            <p className="novel-muted">
-              {t('02 中已确认的人物与规则自动包含。可补充选择地点、物品等资料。')}
-            </p>
-            <div className="novel-context-list">
-              {entries
-                .filter((e) => e.status !== 'archived' && !['character', 'lore'].includes(e.type))
-                .map((e) => (
-                  <label className="novel-check" key={e.id}>
-                    <input
-                      type="checkbox"
-                      checked={chapter.entryIds.includes(e.id)}
-                      onChange={(ev) =>
-                        updateChapter(chapter.id, {
-                          entryIds: ev.target.checked
-                            ? [...chapter.entryIds, e.id]
-                            : chapter.entryIds.filter((id) => id !== e.id),
-                        })
-                      }
-                    />
-                    {e.title}
-                  </label>
-                ))}
-              {entries.length === 0 && <p className="novel-muted">{t('先手动建立设定，或采纳设定建议。')}</p>}
-            </div>
-          </details>
-        )}
-        <details className="novel-context">
-          <summary>
-            {t('查看将发送的资料 ·')}
-            {context?.characters.toLocaleString() || 0}
-            {t(' 字符')}
-          </summary>
-          <p className="novel-muted">
-            {t('按阶段发送：')}
-            {context?.stages.join(' → ')}。
-            {context?.sources.length ? t('已确认设定：{0}', { 0: context.sources.join('、') }) : ''}
-          </p>
-          <pre>{context?.messages[1].content || contextError}</pre>
-        </details>
-        {!!context && context.characters > limits.inputChars && (
-          <p className="novel-notice">
-            {t('长资料将按约 ')}
-            {limits.chunkChars.toLocaleString()}
-            {t(
-              ' 字符分段发送，逐段整理后再生成。 摘要可能遗漏细节，完成后可查看实际使用的资料；原稿保持完整。',
-            )}
-          </p>
-        )}
-        <label>
-          {t('给助手的要求')}
-          <textarea
-            value={instruction}
-            onChange={(e) => setInstruction(e.target.value)}
-            placeholder={t('例如：保留悬念，不要在本章揭示凶手；重点描写人物的犹豫。')}
-          />
-        </label>
-        {doc.step === 'write' && (
-          <label>
-            {t('写作任务')}
-            <select
-              value={writingTask}
-              disabled={busy}
-              onChange={(e) => setWritingTask(e.target.value as typeof writingTask)}
+        {['write', 'review'].includes(doc.step) && (
+          <div className="novel-assistant-switch">
+            <button
+              type="button"
+              aria-pressed={assistantView === 'ai'}
+              onClick={() => setAssistantView('ai')}
             >
-              <option value="write">{t('续写本章（追加正文）')}</option>
-              <option value="rewrite">{t('改写本章（替换全文）')}</option>
-              <option value="summary">{t('总结本章（更新摘要）')}</option>
-            </select>
-          </label>
-        )}
-        {contextError && <p className="novel-error">{contextError}</p>}
-        {allowSeed && (
-          <SeedControls
-            value={doc.seeds?.[doc.step] || ''}
-            disabled={busy}
-            onChange={(value) => change((d) => ({ ...d, seeds: { ...d.seeds, [d.step]: value } }))}
-          />
-        )}
-        {currentBlock && <p className="novel-notice">{currentBlock}</p>}
-        {busy ? (
-          <button className="novel-secondary novel-full" onClick={session.cancel}>
-            <Square size={15} />
-            {t('停止生成')}
-          </button>
-        ) : doc.step === 'canon' ? (
-          <p className="novel-notice">{t('请逐条确认本页建议。需要新的检查时，返回 06 检查矛盾。')}</p>
-        ) : (
-          <button
-            className="novel-primary novel-full"
-            disabled={
-              !!currentBlock || !!contextError || (['write', 'review'].includes(doc.step) && !chapter)
-            }
-            onClick={() => void session.run(task, aiInstruction)}
-          >
-            <Sparkles size={16} />
-            {taskLabels[task]}
-          </button>
-        )}
-        <div className="novel-result">
-          <div className="novel-row">
-            <h3>{busy ? t('正在生成…') : t('候选结果')}</h3>
-            {busy && <Loader2 size={16} className="animate-spin" />}
+              {t('创作助手')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={assistantView === 'sources'}
+              onClick={() => setAssistantView('sources')}
+            >
+              {t('章节资料')}
+            </button>
           </div>
-          {busy ? (
-            <>
-              <p role="status" className="novel-muted">
-                {progressText}
-                {t(' · 已用')}
-                {session.elapsed}
-                {t(' 秒')}
-              </p>
-              <pre>
-                {['world', 'chapters', 'review'].includes(task)
-                  ? stream
-                    ? t('正在整理建议，完成后会显示在这里…')
-                    : progressText
-                  : stream || progressText}
-              </pre>
-            </>
-          ) : generation ? (
-            <>
+        )}
+        <div className="novel-assistant-sources">
+          {chapter && ['write', 'review', 'canon'].includes(doc.step) && (
+            <details className="novel-context" open>
+              <summary>
+                {t('本章补充资料 ·')}
+                {chapter.entryIds.length}
+              </summary>
               <p className="novel-muted">
-                {taskLabels[generation.task]} · {new Date(generation.createdAt).toLocaleString()}
+                {t('02 中已确认的人物与规则自动包含。可补充选择地点、物品等资料。')}
               </p>
-              <GenerationPreview generation={generation} />
-              {generation.contextDigest && (
-                <details className="novel-context">
-                  <summary>{t('查看本次分段整理资料')}</summary>
-                  <pre>{generation.contextDigest}</pre>
-                </details>
-              )}
-              <div className="novel-actions">
-                {generation.status === 'ready' && (
-                  <>
-                    <button className="novel-primary" onClick={() => session.acceptGeneration(generation)}>
-                      <Check size={15} />
-                      {generation.task === 'world' || generation.task === 'review'
-                        ? t('保留为待确认建议')
-                        : generation.task === 'chapters'
-                          ? t('追加这些章节')
-                          : t('采纳结果')}
-                    </button>
-                    <button
-                      onClick={() =>
-                        change((d) => ({
-                          ...d,
-                          generations: d.generations.map((g) =>
-                            g.id === generation.id ? { ...g, status: 'discarded' } : g,
-                          ),
-                        }))
-                      }
-                    >
-                      {t('舍弃')}
-                    </button>
-                  </>
-                )}
-                {generation.status !== 'ready' && (
-                  <span className="novel-muted">
-                    {generation.status === 'applied'
-                      ? t('已采纳，可在版本历史恢复正文或大纲')
-                      : generation.status === 'interrupted'
-                        ? t('未完整生成，仅供手动参考')
-                        : t('已舍弃')}
-                  </span>
+              <div className="novel-context-list">
+                {entries
+                  .filter((e) => e.status !== 'archived' && !['character', 'lore'].includes(e.type))
+                  .map((e) => (
+                    <label className="novel-check" key={e.id}>
+                      <input
+                        type="checkbox"
+                        checked={chapter.entryIds.includes(e.id)}
+                        onChange={(ev) =>
+                          updateChapter(chapter.id, {
+                            entryIds: ev.target.checked
+                              ? [...chapter.entryIds, e.id]
+                              : chapter.entryIds.filter((id) => id !== e.id),
+                          })
+                        }
+                      />
+                      {e.title}
+                    </label>
+                  ))}
+                {entries.length === 0 && (
+                  <p className="novel-muted">{t('先手动建立设定，或采纳设定建议。')}</p>
                 )}
               </div>
-            </>
-          ) : (
-            <div className="novel-result-empty">
-              <Sparkles size={27} />
-              <p>
-                {t('生成的内容会先出现在这里，')}
-                <br />
-                {t('不会直接覆盖你的创作。')}
-              </p>
-            </div>
+            </details>
           )}
+          <details className="novel-context">
+            <summary>
+              {t('查看将发送的资料 ·')}
+              {context?.characters.toLocaleString() || 0}
+              {t(' 字符')}
+            </summary>
+            <p className="novel-muted">
+              {t('按阶段发送：')}
+              {context?.stages.join(' → ')}。
+              {context?.sources.length ? t('已确认设定：{0}', { 0: context.sources.join('、') }) : ''}
+            </p>
+            <pre>{context?.messages[1].content || contextError}</pre>
+          </details>
         </div>
-        <details className="novel-context">
-          <summary>
-            {t('生成记录 ·')}
-            {doc.generations.length}
-          </summary>
-          {doc.generations.map((g) => (
-            <button
-              className="novel-history-item"
-              key={g.id}
-              onClick={() => session.setSelectedGenerationId(g.id)}
-            >
-              {taskLabels[g.task]}
-              <small>{new Date(g.createdAt).toLocaleString()}</small>
+        <div className="novel-assistant-ai">
+          <div className="novel-assistant-heading">
+            <div>
+              <Sparkles size={19} />
+              <h2>{t('创作助手')}</h2>
+            </div>
+            <span className="novel-pill">AI</span>
+          </div>
+          <p className="novel-muted">{t('提供灵感与草稿，最终决定属于你。')}</p>
+          <p className="novel-muted">
+            {t('当前模型：')}
+            {session.progress && busy
+              ? session.progress.model
+              : session.activeSettings?.model || t('尚未配置，请打开 AI 设置')}
+          </p>
+          {!!context && context.characters > limits.inputChars && (
+            <p className="novel-notice">
+              {t('长资料将按约 ')}
+              {limits.chunkChars.toLocaleString()}
+              {t(
+                ' 字符分段发送，逐段整理后再生成。 摘要可能遗漏细节，完成后可查看实际使用的资料；原稿保持完整。',
+              )}
+            </p>
+          )}
+          <label>
+            {t('给助手的要求')}
+            <textarea
+              value={instruction}
+              onChange={(e) => setInstruction(e.target.value)}
+              placeholder={t('例如：保留悬念，不要在本章揭示凶手；重点描写人物的犹豫。')}
+            />
+          </label>
+          {doc.step === 'write' && (
+            <label>
+              {t('写作任务')}
+              <select
+                value={writingTask}
+                disabled={busy}
+                onChange={(e) => setWritingTask(e.target.value as typeof writingTask)}
+              >
+                <option value="write">{t('续写本章（追加正文）')}</option>
+                <option value="rewrite">{t('改写本章（替换全文）')}</option>
+                <option value="summary">{t('总结本章（更新摘要）')}</option>
+              </select>
+            </label>
+          )}
+          {contextError && <p className="novel-error">{contextError}</p>}
+          {allowSeed && (
+            <SeedControls
+              value={doc.seeds?.[doc.step] || ''}
+              disabled={busy}
+              onChange={(value) => change((d) => ({ ...d, seeds: { ...d.seeds, [d.step]: value } }))}
+            />
+          )}
+          {currentBlock && <p className="novel-notice">{currentBlock}</p>}
+          {busy ? (
+            <button className="novel-secondary novel-full" onClick={session.cancel}>
+              <Square size={15} />
+              {t('停止生成')}
             </button>
-          ))}
-        </details>
-        <div className="novel-assistant-footnote">{t('未配置 AI 时，所有手动创作功能仍可使用。')}</div>
+          ) : doc.step === 'canon' ? (
+            <p className="novel-notice">{t('请逐条确认本页建议。需要新的检查时，返回 06 检查矛盾。')}</p>
+          ) : (
+            <button
+              className="novel-primary novel-full"
+              disabled={
+                !!currentBlock || !!contextError || (['write', 'review'].includes(doc.step) && !chapter)
+              }
+              onClick={() => void session.run(task, aiInstruction)}
+            >
+              <Sparkles size={16} />
+              {taskLabels[task]}
+            </button>
+          )}
+          <div className="novel-result">
+            <div className="novel-row">
+              <h3>{busy ? t('正在生成…') : t('候选结果')}</h3>
+              {busy && <Loader2 size={16} className="animate-spin" />}
+            </div>
+            {busy ? (
+              <>
+                <p role="status" className="novel-muted">
+                  {progressText}
+                  {t(' · 已用')}
+                  {session.elapsed}
+                  {t(' 秒')}
+                </p>
+                <pre>
+                  {['world', 'chapters', 'review'].includes(task)
+                    ? stream
+                      ? t('正在整理建议，完成后会显示在这里…')
+                      : progressText
+                    : stream || progressText}
+                </pre>
+              </>
+            ) : generation ? (
+              <>
+                <p className="novel-muted">
+                  {taskLabels[generation.task]} · {new Date(generation.createdAt).toLocaleString()}
+                </p>
+                <GenerationPreview generation={generation} />
+                {generation.contextDigest && (
+                  <details className="novel-context">
+                    <summary>{t('查看本次分段整理资料')}</summary>
+                    <pre>{generation.contextDigest}</pre>
+                  </details>
+                )}
+                <div className="novel-actions">
+                  {generation.status === 'ready' && (
+                    <>
+                      <button className="novel-primary" onClick={() => session.acceptGeneration(generation)}>
+                        <Check size={15} />
+                        {generation.task === 'world' || generation.task === 'review'
+                          ? t('保留为待确认建议')
+                          : generation.task === 'chapters'
+                            ? t('追加这些章节')
+                            : t('采纳结果')}
+                      </button>
+                      <button
+                        onClick={() =>
+                          change((d) => ({
+                            ...d,
+                            generations: d.generations.map((g) =>
+                              g.id === generation.id ? { ...g, status: 'discarded' } : g,
+                            ),
+                          }))
+                        }
+                      >
+                        {t('舍弃')}
+                      </button>
+                    </>
+                  )}
+                  {generation.status !== 'ready' && (
+                    <span className="novel-muted">
+                      {generation.status === 'applied'
+                        ? t('已采纳，可在版本历史恢复正文或大纲')
+                        : generation.status === 'interrupted'
+                          ? t('未完整生成，仅供手动参考')
+                          : t('已舍弃')}
+                    </span>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="novel-result-empty">
+                <Sparkles size={27} />
+                <p>
+                  {t('生成的内容会先出现在这里，')}
+                  <br />
+                  {t('不会直接覆盖你的创作。')}
+                </p>
+              </div>
+            )}
+          </div>
+          <details className="novel-context">
+            <summary>
+              {t('生成记录 ·')}
+              {doc.generations.length}
+            </summary>
+            {doc.generations.map((g) => (
+              <button
+                className="novel-history-item"
+                key={g.id}
+                onClick={() => session.setSelectedGenerationId(g.id)}
+              >
+                {taskLabels[g.task]}
+                <small>{new Date(g.createdAt).toLocaleString()}</small>
+              </button>
+            ))}
+          </details>
+          <div className="novel-assistant-footnote">{t('未配置 AI 时，所有手动创作功能仍可使用。')}</div>
+        </div>
       </aside>
 
       {settings && (

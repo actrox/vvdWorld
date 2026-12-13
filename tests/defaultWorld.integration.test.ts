@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Asset, Entry, EntryType, Tag } from '@/types'
 import { Database } from '@/lib/storage/database'
 import { BUILTIN_ASSET_PATHS } from '@/lib/assetSources'
-import { seedMysteryRevivalWorld } from '@/lib/defaultWorld'
+import { ensureExampleCovers, seedMysteryRevivalWorld } from '@/lib/defaultWorld'
 
 function makeEntry(projectId: string, type: EntryType, title: string, index: number): Entry {
   return {
@@ -47,6 +47,7 @@ describe('mystery revival example world', () => {
         tags.push(tag)
         return tag
       }),
+      getAssets: vi.fn(async () => []),
       getTags: vi.fn(async () => tags),
       createEntry: vi.fn(async (projectId: string, type: EntryType, title: string) => {
         const entry = makeEntry(projectId, type, title, ++entryIndex)
@@ -98,8 +99,8 @@ describe('mystery revival example world', () => {
     expect(database.createTag).toHaveBeenCalledTimes(6)
     expect(database.createRelation).toHaveBeenCalledTimes(17)
     expect(database.createTimelineEvent).toHaveBeenCalledTimes(7)
-    expect(database.createAsset).toHaveBeenCalledTimes(4)
-    expect(database.updateEntryCoverAsset).toHaveBeenCalledTimes(3)
+    expect(database.createAsset).toHaveBeenCalledTimes(8)
+    expect(database.updateEntryCoverAsset).toHaveBeenCalledTimes(7)
     expect(database.updateEntryMapPosition).toHaveBeenCalledTimes(9)
     expect(database.createAlias).toHaveBeenCalledTimes(5)
     expect(database.addBacklink).toHaveBeenCalledTimes(3)
@@ -134,6 +135,28 @@ describe('mystery revival example world', () => {
     expect(silenceIncident).toBeDefined()
     expect(analyst).toBeDefined()
     expect(broadcastRoom?.anchorId).not.toBeNull()
+    const covers = new Map(
+      (await database.getAssets(project.id)).map((asset) => [asset.id, asset.relativePath]),
+    )
+    expect(covers.get(analyst!.coverAssetId!)).toBe(BUILTIN_ASSET_PATHS.zhouLan)
+    expect(covers.get(entryByTitle.get('陈渡')!.coverAssetId!)).toBe(BUILTIN_ASSET_PATHS.chenDu)
+    expect(covers.get(broadcastRoom!.coverAssetId!)).toBe(BUILTIN_ASSET_PATHS.schoolRadioRoom)
+    expect(covers.get(entryByTitle.get('雾港敲门事件')!.coverAssetId!)).toBe(
+      BUILTIN_ASSET_PATHS.fogHarborApartment,
+    )
+    const customCover = await database.createAsset(
+      project.id,
+      'cover',
+      'mine.png',
+      'mine.png',
+      'image/png',
+      3,
+    )
+    await database.updateEntryCoverAsset(analyst!.id, customCover.id)
+    await ensureExampleCovers(database, project.id)
+    expect((await database.getEntry(analyst!.id))?.coverAssetId).toBe(customCover.id)
+    expect(await database.getAssets(project.id)).toHaveLength(covers.size + 1)
+
     expect(await database.getEntryAliases(analyst!.id)).toHaveLength(1)
     expect(await database.getRelations(project.id)).toHaveLength(17)
     expect(await database.getBacklinks(silenceIncident!.id)).toHaveLength(1)

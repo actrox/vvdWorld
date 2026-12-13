@@ -1,0 +1,583 @@
+/* 图谱详情、时间线轨道与阅读区共用浅色纸面。 */
+.graph-edge {
+  cursor: pointer;
+}
+.graph-relation-detail {
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+}
+.graph-relation-detail h3 {
+  font:
+    22px Georgia,
+    'Songti SC',
+    serif;
+  margin-bottom: 12px;
+}
+.graph-relation-endpoints {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.graph-relation-endpoints > div {
+  position: relative;
+  text-align: center;
+}
+.graph-relation-endpoints svg {
+  position: absolute;
+  left: -16px;
+  top: 21px;
+}
+.graph-relation-endpoints img {
+  width: 58px;
+  height: 58px;
+  object-fit: cover;
+  border: 2px solid var(--sage-soft);
+  border-radius: 50%;
+  margin: 0 auto 5px;
+}
+.graph-relation-detail p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 10px;
+}
+.graph-relation-list {
+  margin-top: 16px;
+}
+.graph-relation-list button {
+  display: grid;
+  width: 100%;
+  text-align: start;
+  padding: 8px;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.graph-relation-list small {
+  color: var(--muted);
+}
+.graph-relation-list button[aria-pressed='true'] {
+  background: var(--sage-soft);
+}
+
+.timeline-board {
+  width: max-content;
+  min-width: 100%;
+}
+.timeline-axis,
+.timeline-lane {
+  display: grid;
+  grid-template-columns: 140px repeat(var(--timeline-columns), 194px);
+  gap: 10px;
+  padding: 10px;
+}
+.timeline-axis {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--sheet);
+  border-bottom: 2px solid var(--sage);
+}
+.timeline-axis > span {
+  padding: 6px 10px;
+}
+.timeline-axis > span:not(.timeline-lane-label) {
+  border-left: 1px solid var(--rule);
+  color: var(--muted);
+}
+.timeline-lane {
+  position: relative;
+  border-bottom: 1px solid var(--rule);
+  background: linear-gradient(var(--rule), var(--rule)) 146px 50% / calc(100% - 156px) 1px no-repeat;
+}
+.timeline-lane-label {
+  position: sticky;
+  left: 0;
+  background: var(--sheet);
+  font-weight: 600;
+  z-index: 1;
+}
+.timeline-lane h3 {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding: 10px;
+}
+.timeline-lane-event {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: start;
+  padding: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--sheet);
+  overflow-wrap: anywhere;
+}
+.timeline-lane-event[aria-pressed='true'] {
+  border-color: var(--sage);
+  box-shadow: 0 0 0 1px var(--sage);
+}
+.timeline-lane-event img {
+  width: 100%;
+  height: 74px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.timeline-lane-event small,
+.timeline-lane-event span {
+  color: var(--muted);
+}
+.timeline-lane-event span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.novel-assistant-switch {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.novel-assistant-switch button {
+  flex: 1;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  padding: 7px;
+}
+.novel-assistant-switch button[aria-pressed='true'] {
+  background: var(--sage-soft);
+}
+.novel-shell[data-writing='true'][data-assistant-view='ai'] .novel-assistant-sources,
+.novel-shell[data-writing='true'][data-assistant-view='sources'] .novel-assistant-ai {
+  display: none;
+}
+.novel-writing-paper {
+  padding: clamp(14px, 3vw, 36px);
+  background: var(--sheet);
+}
+.novel-writing-paper .tiptap {
+  min-height: 360px;
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: 17px;
+  line-height: 2;
+}
+
+.trpg-current-scene {
+  grid-column: 1 / -1;
+  padding: 24px;
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, #faf8f1, #faf8f185),
+    url('../assets/ui/harbor-watercolor.png') right center/cover;
+}
+.trpg-current-scene h3 {
+  font:
+    25px Georgia,
+    'Songti SC',
+    serif;
+}
+.trpg-current-scene p {
+  white-space: pre-wrap;
+  max-height: 150px;
+  overflow: auto;
+  margin-top: 8px;
+}
+.trpg-scene-layout {
+  margin-top: 20px;
+}
+.trpg-live-initiative {
+  margin-block: 12px;
+}
+.trpg-live-initiative textarea {
+  width: 100%;
+}
+
+.tavern-offline-library {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(210px, 0.31fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.tavern-offline-library .conversation-sheet {
+  overflow: hidden;
+}
+.lan-dashboard:has(.tavern-offline-library) .lan-setup-panel,
+.lan-dashboard:has(.tavern-offline-library) .lan-automation-panel {
+  grid-row: auto;
+}
+@media (max-width: 900px) {
+  .tavern-offline-library {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.world-reader-context button img {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.world-reader-context button span {
+  flex: 1;
+  min-width: 0;
+}
+.world-reader-text section > h2 {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--sage);
+}
+.world-reader-prose img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+.creation-overview .overview-stat {
+  border-bottom: 1px solid var(--rule);
+}
+.creation-overview .recent-grid button span {
+  overflow-wrap: anywhere;
+}
+.dossier-layout article p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.map-index-summary {
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+.map-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  z-index: 1;
+  text-align: center;
+  padding: 14px;
+}
+.map-empty button {
+  background: var(--sage);
+  color: white;
+  padding: 8px 14px;
+  border-radius: 7px;
+}
+
+@media (max-width: 1150px) {
+  .timeline-layout:has(.timeline-event-detail) {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .timeline-layout .timeline-index:has(.timeline-event-detail) {
+    display: block;
+    grid-area: 2 / 1;
+    max-height: 150px;
+  }
+}
+.character-gallery button img {
+  object-position: center 35%;
+}
+.gallery-preview meter {
+  width: 100%;
+  height: 9px;
+  accent-color: var(--sage);
+}
+.studio-assistant .tavern-card-preview {
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.tavern-card-preview h2 {
+  font:
+    22px Georgia,
+    'Songti SC',
+    serif;
+  overflow-wrap: anywhere;
+}
+.tavern-card-preview p {
+  white-space: pre-wrap;
+  max-height: 125px;
+  overflow: auto;
+}
+
+.timeline-lane-cell {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.graph-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.graph-entry-actions button,
+.map-selected-entry button {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 6px 9px;
+  background: var(--sage-soft);
+}
+.graph-canvas [role='button']:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 3px var(--sage));
+}
+.map-selected-entry {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.map-selected-entry p {
+  margin-block: 6px;
+  color: var(--muted);
+}
+
+/* 未开房时，会话档案与开房设置也可以并排浏览。 */
+@media (min-width: 1151px) {
+  .lan-dashboard:has(.tavern-offline-library):not(:has(.tavern-session-transcript)) {
+    grid-template-columns: minmax(170px, 0.34fr) minmax(0, 1fr) minmax(230px, 0.55fr);
+  }
+  .tavern-offline-library:not(:has(.tavern-session-transcript)) {
+    display: contents;
+  }
+  .lan-dashboard:has(.tavern-offline-library):not(:has(.tavern-session-transcript)) > .lan-setup-panel {
+    grid-column: 2;
+  }
+  .lan-dashboard:has(.tavern-offline-library):not(:has(.tavern-session-transcript)) > .lan-automation-panel {
+    grid-column: 3;
+  }
+}
+
+.trpg-scene-cover {
+  display: block;
+  width: 100%;
+  max-height: 225px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 14px;
+}
+.trpg-scene-workspace .trpg-scene-cover-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+}
+.trpg-scene-cover-picker select {
+  max-width: 100%;
+}
+.trpg-scene-cards button:has(img) {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.trpg-scene-cards button img {
+  width: 52px;
+  height: 45px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.trpg-scene-publication {
+  margin-top: 14px;
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+}
+.trpg-scene-publication summary {
+  cursor: pointer;
+}
+.trpg-scene-publication label {
+  margin-top: 12px;
+}
+.trpg-public-preview {
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  border-radius: 8px;
+  padding: 12px;
+}
+.lan-workspace[data-room-mode='tavern'] .conversation-composer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 8px 0;
+  background: var(--sheet);
+  border-top: 1px solid var(--rule);
+}
+.lan-workspace[data-room-mode='tavern'] .conversation-composer > textarea {
+  min-height: 65px;
+  margin-top: 0;
+  padding: 10px;
+}
+
+/* 密集时保留节点和连线，名称按焦点显示。 */
+.graph-canvas [data-node-label='false']:not(:focus-visible) .graph-entry-nameplate {
+  display: none;
+}
+.timeline-scale-board {
+  min-width: 715px;
+}
+.timeline-scale-row {
+  display: grid;
+  grid-template-columns: 126px minmax(0, 1fr);
+  padding: 10px 36px 10px 14px;
+  gap: 18px;
+  border-bottom: 1px solid var(--rule);
+}
+.timeline-scale-row > strong {
+  overflow-wrap: anywhere;
+}
+.timeline-scale-header {
+  position: sticky;
+  top: 0;
+  background: var(--sheet);
+  z-index: 2;
+}
+.timeline-scale-axis,
+.timeline-scale-markers {
+  position: relative;
+}
+.timeline-scale-axis {
+  min-height: 27px;
+  border-bottom: 2px solid var(--sage);
+}
+.timeline-scale-axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.timeline-scale-markers {
+  border-bottom: 1px solid var(--sage);
+}
+.timeline-scale-guide {
+  position: absolute;
+  height: 100%;
+  width: 1px;
+  background: var(--rule);
+}
+.timeline-scale-markers button {
+  position: absolute;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--sage);
+  background: var(--sheet);
+  border-radius: 50%;
+}
+.timeline-scale-markers button:is(:hover, [aria-pressed='true']) {
+  background: var(--sage);
+}
+.timeline-scale-markers button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.timeline-view-controls {
+  flex-wrap: wrap;
+}
+
+.timeline-board,
+.timeline-scale-board {
+  position: relative;
+}
+.timeline-connectors {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.timeline-connectors span {
+  position: absolute;
+  height: 2px;
+  background: var(--sage);
+  transform-origin: left center;
+}
+.timeline-connectors span::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -3px;
+  border-block: 4px solid transparent;
+  border-left: 6px solid var(--sage);
+}
+.timeline-lane-label,
+.timeline-scale-markers button {
+  z-index: 2;
+}
+.timeline-link-panel {
+  border-top: 1px solid var(--rule);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.timeline-link-panel h4 {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.timeline-link-panel summary {
+  cursor: pointer;
+}
+.timeline-index .timeline-link-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.timeline-index .timeline-link-item button {
+  display: block;
+  padding: 5px;
+  overflow-wrap: anywhere;
+}
+.timeline-index .timeline-link-panel select,
+.timeline-index .timeline-link-panel input {
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 6px;
+  background: var(--sheet);
+}
+.timeline-index .timeline-link-panel label {
+  display: block;
+  margin-top: 8px;
+}
+.timeline-index .timeline-link-panel button:disabled {
+  opacity: 0.55;
+}
+.trpg-scene-publication .trpg-include-cover {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trpg-include-cover input {
+  width: auto;
+}
+
+.graph-search {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.graph-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: var(--sheet);
+}
+.graph-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 0 18px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.graph-footer-hints,
+.graph-footer-pins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 9px;
+}

@@ -472,6 +472,13 @@ export interface Anchor {
   createdAt: string
 }
 
+export interface TimelineLink {
+  id: string
+  sourceId: string
+  targetId: string
+  label: string
+}
+
 export interface TimelineEvent {
   id: string
   entryId: string

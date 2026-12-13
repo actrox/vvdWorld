@@ -32,8 +32,9 @@ export function useStudioSession(database: Database, projectId: string, mode: St
   const change = (update: (doc: StudioDocument) => StudioDocument) => {
     const next = update(current.current)
     database.saveStudio(projectId, next)
-    current.current = next
-    setDoc(next)
+    const saved = database.getStudio(projectId)
+    current.current = saved
+    setDoc(saved)
     saver.current?.markDirty()
   }
   const flush = async () => {
@@ -42,8 +43,7 @@ export function useStudioSession(database: Database, projectId: string, mode: St
   useEffect(() => {
     alive.current = true
     saver.current = createDraftSaver(async () => {
-      await useStore.getState().saveProject()
-      return useStore.getState().saveStatus !== 'error'
+      return useStore.getState().saveProject()
     }, setDirty)
     const unregister = registerDraftFlusher(flush)
     return () => {
@@ -219,6 +219,7 @@ export function useStudioSession(database: Database, projectId: string, mode: St
         candidates: { ...d.candidates, [mode]: { ...c, status: 'applied' } },
         ...(world
           ? {
+              cardSource: undefined,
               book: world.book,
               cards: [
                 ...(d.cards || []),

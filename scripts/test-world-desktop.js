@@ -25,7 +25,11 @@ async function main() {
   let app, page
   const errors = []
   const launch = async () => {
-    app = await _electron.launch({ executablePath: require('electron'), args: [root], env })
+    app = await _electron.launch({
+      executablePath: process.env.WDWORLD_TEST_ELECTRON || require('electron'),
+      args: [root],
+      env,
+    })
     page = await app.firstWindow()
     page.setDefaultTimeout(15000)
     page.on('pageerror', (e) => errors.push(e.message))
@@ -50,7 +54,7 @@ async function main() {
     await page.getByRole('button', { name: /新建世界/ }).click()
     await page.getByPlaceholder('例如：雾海纪元').fill('整套世界验收')
     await page.getByRole('button', { name: '创建并进入', exact: true }).click()
-    await page.getByRole('heading', { name: '酒馆制作', exact: true }).waitFor()
+    await page.getByRole('heading', { name: '酒馆制作', exact: true, level: 1 }).waitFor()
     assert.equal(
       await page.locator('.mode-bar').getByRole('button', { name: '切换创作模式', exact: true }).count(),
       0,
@@ -75,6 +79,7 @@ async function main() {
     await mode('世界观设定')
     await page.locator('.workspace-sidebar').getByRole('button', { name: /^设定/ }).click()
     await page.locator('.workspace-sidebar').getByText('星潮边界', { exact: true }).click()
+    await page.getByRole('button', { name: '编辑条目', exact: true }).click()
     await page.waitForFunction(
       () => document.querySelector('input[aria-label="条目标题"]')?.value === '星潮边界',
     )
@@ -108,13 +113,14 @@ async function main() {
     await launch()
     await page.locator('[data-mode="tavern"]').click()
     await page.getByTitle('打开 整套世界验收', { exact: true }).click()
-    await page.getByRole('heading', { name: '酒馆制作', exact: true }).waitFor()
+    await page.getByRole('heading', { name: '酒馆制作', exact: true, level: 1 }).waitFor()
     assert.equal(await page.getByLabel('角色卡名称', { exact: true }).inputValue(), '守灯人')
     assert.equal(await page.getByLabel('选择收藏角色卡').locator('option').count(), 3)
     assert.equal(await page.getByLabel('世界书标题 6', { exact: true }).inputValue(), '测绘师的愿望')
     await mode('世界观设定')
     await page.locator('.workspace-sidebar').getByRole('button', { name: /^设定/ }).click()
     await page.locator('.workspace-sidebar').getByText('星潮边界', { exact: true }).click()
+    await page.getByRole('button', { name: '编辑条目', exact: true }).click()
     await page.waitForFunction(
       () => document.querySelector('input[aria-label="条目标题"]')?.value === '星潮边界',
     )

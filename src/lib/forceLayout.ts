@@ -256,3 +256,44 @@ export function getNodeRadius(type: string): number {
       return 18
   }
 }
+
+// 密集全图按类型排入网格。聚焦时沿同心环排列邻居，中心角色位置保持不变。
+export function layoutDenseGraph<T extends { id: string; type: string; title: string }>(
+  entries: T[],
+  centerId: string | null,
+  width: number,
+  height: number,
+): Record<string, { x: number; y: number }> {
+  const ordered = [...entries].sort(
+    (a, b) => a.type.localeCompare(b.type) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
+  )
+  if (!centerId) {
+    const columns = Math.ceil(Math.sqrt((ordered.length * width) / height))
+    const rows = Math.ceil(ordered.length / columns)
+    return Object.fromEntries(
+      ordered.map((entry, index) => [
+        entry.id,
+        {
+          x: (((index % columns) + 0.5) * width) / columns,
+          y: ((Math.floor(index / columns) + 0.5) * height) / rows,
+        },
+      ]),
+    )
+  }
+  const positions: Record<string, { x: number; y: number }> = { [centerId]: { x: width / 2, y: height / 2 } }
+  const neighbors = ordered.filter((entry) => entry.id !== centerId)
+  let offset = 0
+  for (let ring = 1; offset < neighbors.length; ring++) {
+    const count = Math.min(8 * ring, neighbors.length - offset)
+    const radius = ring * 178
+    for (let item = 0; item < count; item++) {
+      const angle = (2 * Math.PI * item) / count - Math.PI / 2 + (ring % 2 ? 0 : Math.PI / count)
+      positions[neighbors[offset + item].id] = {
+        x: width / 2 + Math.cos(angle) * radius,
+        y: height / 2 + Math.sin(angle) * radius,
+      }
+    }
+    offset += count
+  }
+  return positions
+}

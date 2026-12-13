@@ -37,6 +37,24 @@ const clean = (value, limit, required = false) => {
     throw new Error('Invalid text or text is too long')
   return value.trim()
 }
+function cleanSceneImage(value) {
+  if (value === '') return ''
+  const prefix = 'data:image/jpeg;base64,'
+  if (typeof value !== 'string' || value.length > 240000 || !value.startsWith(prefix))
+    throw new Error('Invalid public scene image')
+  const encoded = value.slice(prefix.length)
+  const bytes = Buffer.from(encoded, 'base64')
+  if (
+    bytes.length < 4 ||
+    bytes.toString('base64') !== encoded ||
+    bytes[0] !== 0xff ||
+    bytes[1] !== 0xd8 ||
+    bytes[bytes.length - 2] !== 0xff ||
+    bytes[bytes.length - 1] !== 0xd9
+  )
+    throw new Error('Invalid public scene image')
+  return value
+}
 const token = () => crypto.randomBytes(32).toString('base64url')
 
 function createLanServer({
@@ -76,6 +94,7 @@ function createLanServer({
           mode: room.mode,
           revision,
           scene: room.scene,
+          sceneImage: room.sceneImage,
           handouts: room.handouts,
           players: room.players,
           messages: room.messages,
@@ -105,6 +124,8 @@ function createLanServer({
   }
   const hostAction = (action, input = {}) => {
     assertRoom()
+    if (input.expectedRoomId !== undefined && input.expectedRoomId !== room.id)
+      throw new Error('The active room has changed')
     switch (action) {
       case 'automation':
         automation.configure(input.config)
@@ -171,11 +192,15 @@ function createLanServer({
         message('主持人 / Host', result.expression, 'roll', { roll: result })
         break
       }
-      case 'scene':
+      case 'scene': {
+        const text = clean(input.text, 12000)
+        const image = input.image === undefined ? room.sceneImage : cleanSceneImage(input.image)
         automation.invalidate()
-        room.scene = clean(input.text, 12000)
+        room.scene = text
+        room.sceneImage = image
         changed()
         break
+      }
       case 'handout': {
         automation.invalidate()
         if (room.handouts.length >= 50) throw new Error('Maximum 50 handouts')
@@ -437,6 +462,7 @@ function createLanServer({
       codeHash: crypto.createHash('sha256').update(code).digest(),
       addresses: [...addressSet].filter((ip) => ip !== 'localhost').map((ip) => `http://${ip}:${boundPort}`),
       scene: initialScene,
+      sceneImage: '',
       handouts: [],
       players: [],
       messages: [],

@@ -1,0 +1,530 @@
+/* 统一创作手册布局：应用导航与各工作台共用纸色、墨色和强调色。 */
+:root {
+  --paper: #faf8f3;
+  --sheet: #fffefa;
+  --sage: #7a8c68;
+  --sage-soft: #e8eddf;
+  --ink: #303a30;
+  --rule: #deded2;
+  --text: #303a30;
+  --muted: #72796c;
+  --gold: #697d56;
+  --gold-light: #586b47;
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+h1,
+h2,
+.notebook-brand strong {
+  font-family: Georgia, 'Songti SC', 'SimSun', serif;
+}
+.app-modes {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  background: var(--paper);
+  color: var(--ink);
+}
+.mode-bar {
+  grid-column: 1;
+  grid-row: 1;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 5px;
+  padding: 22px 14px;
+  background: #f4f3ec;
+  border-right: 1px solid var(--rule);
+  border-bottom: 0;
+  overflow-y: auto;
+  box-shadow: none;
+}
+.notebook-brand {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 10px;
+  padding: 5px 0 24px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 14px;
+  color: #526445;
+}
+.mode-bar .notebook-brand strong {
+  font-size: 23px;
+  letter-spacing: 0.02em;
+  margin: 0;
+  color: var(--ink);
+}
+.notebook-brand small {
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  color: #777f70;
+}
+.mode-bar button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  min-height: 46px;
+  padding: 11px 13px;
+  border-radius: 8px;
+  color: #495445;
+  font-size: 15px;
+  white-space: normal;
+}
+.mode-bar button[aria-current],
+.mode-bar button[aria-pressed='true'] {
+  background: var(--sage);
+  color: #fffefa;
+}
+.mode-bar button:hover:not(:disabled) {
+  background: #e9ecdf;
+  color: #394c30;
+}
+.mode-bar .project-switch {
+  border: 1px solid #d4d8ca;
+  background: #fffef9;
+  margin-bottom: 22px;
+  justify-content: space-between;
+}
+.mode-bar .mode-simulate {
+  margin-left: 0;
+  margin-top: 16px;
+  border-color: #d3dac8;
+  color: #586d48;
+}
+.mode-bar .language-picker {
+  margin-top: auto;
+  padding-top: 20px;
+}
+.mode-content {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--paper);
+}
+.app-modes > .mode-error {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 100;
+  max-width: 480px;
+  border-radius: 10px;
+}
+.creation-overview {
+  height: 100%;
+  overflow: auto;
+  padding: 36px 40px;
+}
+.creation-overview header {
+  margin-bottom: 28px;
+}
+.creation-overview h1 {
+  font-size: clamp(26px, 3vw, 40px);
+  margin: 12px 0;
+  color: #394c30;
+}
+.creation-overview p {
+  color: #757c70;
+  line-height: 1.8;
+}
+.notebook-eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: #829074;
+}
+.overview-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 28px;
+}
+.overview-columns section {
+  margin-bottom: 28px;
+}
+.overview-columns h2,
+.character-library h2 {
+  font-size: 22px;
+  margin-bottom: 16px;
+}
+.project-banner {
+  padding: 32px;
+  border: 1px solid #dce1d0;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at right top, #dde7d1, transparent 65%), linear-gradient(120deg, #f4eddf, #f6f8ef);
+}
+.project-banner h2 {
+  font-size: 32px;
+  margin: 16px 0;
+}
+.project-banner button,
+.overview-columns aside button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 16px;
+  background: var(--sage);
+  color: white;
+  border-radius: 7px;
+  margin-top: 18px;
+}
+.notebook-panel,
+.notebook-note {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 22px;
+}
+.notebook-note {
+  background: #fbf4df;
+}
+.overview-stat {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 15px 0;
+  border-top: 1px solid var(--rule);
+}
+.overview-stat strong {
+  margin-left: auto;
+}
+.recent-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.recent-grid button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 16px;
+  background: var(--sheet);
+  text-align: left;
+}
+.recent-grid small {
+  display: block;
+  color: #7d8574;
+  font-size: 11px;
+  margin-top: 6px;
+}
+.section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+.overview-characters,
+.character-gallery {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.overview-characters button,
+.character-gallery button {
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--sheet);
+  padding: 0;
+  text-align: left;
+  display: block;
+}
+.overview-characters img,
+.character-gallery img {
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+}
+.overview-characters strong,
+.overview-characters p {
+  display: block;
+  padding: 8px 12px;
+}
+.character-gallery button[aria-pressed='true'] {
+  outline: 2px solid var(--sage);
+}
+.character-gallery button div {
+  padding: 14px;
+}
+.character-gallery p {
+  color: #78816f;
+  font-size: 12px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.character-library {
+  width: min(1100px, 100%);
+  margin: 0 auto 28px;
+}
+.character-library input {
+  max-width: 240px;
+}
+.character-shell,
+.studio-assistant,
+.novel-shell,
+.lan-workspace {
+  background: var(--paper);
+  color: var(--ink);
+}
+.character-shell .studio-card,
+.studio-card,
+.lan-workspace section {
+  background: var(--sheet);
+  border-color: var(--rule);
+  box-shadow: 0 3px 16px #414b3210;
+}
+.studio-shell input:not([type='checkbox']),
+.studio-shell textarea,
+.studio-workshop select,
+.character-shell select {
+  background: #fffefa;
+  border-color: #d4daca;
+  color: #37422f;
+}
+.studio-shell .studio-primary,
+.novel-shell .novel-primary {
+  background: var(--sage);
+  border-color: var(--sage);
+  color: white;
+}
+.studio-shell label,
+.studio-heading small {
+  color: #69775e;
+}
+.studio-shell button:hover:not(:disabled) {
+  background: #e9eddf;
+  color: #405035;
+}
+.studio-heading {
+  background: #f8f7ef;
+  border-color: var(--rule);
+  padding: 28px;
+}
+.profile-view-switch {
+  width: min(1100px, 100%);
+  margin: 0 auto 20px;
+  border-bottom: 1px solid var(--rule);
+}
+.profile-view-switch button[aria-pressed='true'] {
+  background: var(--sage);
+  color: white;
+}
+.character-reading {
+  width: min(1100px, 100%);
+  margin: auto;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 26px;
+}
+.portrait-card {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  overflow: hidden;
+  align-self: start;
+}
+.portrait-card img {
+  width: 100%;
+  aspect-ratio: 3/4;
+  object-fit: cover;
+}
+.portrait-card h1,
+.portrait-card p,
+.portrait-card span {
+  display: block;
+  padding: 12px 20px;
+}
+.character-reading article {
+  margin-bottom: 18px;
+}
+.character-reading article p {
+  white-space: pre-wrap;
+  line-height: 1.9;
+  color: #626c5a;
+}
+.notebook-empty {
+  padding: 24px;
+  border: 1px dashed #cdd6c3;
+  border-radius: 10px;
+  color: #77816d;
+}
+.workspace-sidebar {
+  background: #f6f6ef !important;
+}
+.workspace-main,
+.editor-scroll {
+  background: var(--paper) !important;
+}
+.workspace-topbar {
+  background: var(--sheet) !important;
+}
+.view-switcher .bg-purple-500,
+.workspace-sidebar .bg-gradient-to-r {
+  background: var(--sage) !important;
+  color: white !important;
+}
+.novel-topbar,
+.novel-sidebar {
+  background: #f5f5ed;
+}
+@media (max-width: 1100px) {
+  .app-modes {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+  .overview-columns {
+    grid-template-columns: 1fr;
+  }
+  .overview-columns aside {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+  .character-gallery,
+  .overview-characters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .studio-layout {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+}
+@media (max-width: 760px) {
+  .app-modes {
+    grid-template-columns: 145px minmax(0, 1fr);
+  }
+  .mode-bar {
+    padding: 12px 8px;
+  }
+  .notebook-brand small {
+    display: none;
+  }
+  .mode-bar .notebook-brand strong {
+    font-size: 17px;
+  }
+  .creation-overview {
+    padding: 20px;
+  }
+  .character-gallery,
+  .overview-characters,
+  .recent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .character-reading {
+    grid-template-columns: 1fr;
+  }
+  .portrait-card {
+    max-width: 280px;
+  }
+  .overview-columns aside {
+    display: block;
+  }
+}
+
+.nav-section-label {
+  margin: 14px 12px 4px;
+  color: #7a846f;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.mode-bar svg {
+  flex-shrink: 0;
+}
+.section-title {
+  flex-wrap: wrap;
+}
+.character-shell [hidden] {
+  display: none;
+}
+button:focus-visible {
+  outline: 2px solid var(--sage);
+  outline-offset: 3px;
+}
+
+/* 水彩只作应用装饰，不替换项目封面或角色资料。 */
+.character-hero,
+.creation-overview > header,
+.workshop-shell > .studio-heading,
+.novel-topbar,
+.lan-workspace > header {
+  background-image:
+    linear-gradient(90deg, #faf8f3 5%, #faf8f330 65%), url('../assets/ui/harbor-watercolor.png');
+  background-size: cover;
+  background-position: right center;
+}
+.mode-bar {
+  background-image: linear-gradient(#f6f4eee8, #f6f4eee8), url('../assets/ui/harbor-watercolor.png');
+  background-position: center bottom;
+  background-size:
+    auto,
+    auto 210px;
+  background-repeat: no-repeat;
+}
+.notebook-brand {
+  gap: 7px;
+  padding-bottom: 20px;
+}
+.notebook-brand small {
+  letter-spacing: 0.08em;
+}
+.notebook-panel,
+.studio-card,
+.novel-card {
+  box-shadow: none !important;
+  border-color: var(--rule);
+  border-radius: 9px;
+}
+.creation-overview > header {
+  padding: 24px;
+  border-bottom: 1px solid var(--rule);
+}
+.workshop-shell .studio-heading h1,
+.lan-workspace h1 {
+  font-size: 32px;
+  font-weight: 600;
+  color: #30362d;
+}
+.studio-shell,
+.novel-shell,
+.lan-workspace {
+  color: #30362d;
+}
+.studio-shell p,
+.novel-shell p,
+.lan-workspace p {
+  color: #606658;
+}
+.workshop-shell .studio-card h2,
+.novel-card > h2 {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 14px;
+  font-size: 20px;
+}
+.studio-shell input:not([type='checkbox']),
+.studio-shell textarea {
+  color: #343b30;
+  background: #fffefa;
+}
+
+.mode-bar > * {
+  flex-shrink: 0;
+}
+.mode-bar .language-picker {
+  padding: 8px;
+  margin: auto 0 0;
+  width: 100%;
+  max-width: none;
+}
+.studio-shell button,
+.novel-shell button {
+  font-size: 14px;
+}
+.studio-shell label {
+  font-size: 14px;
+}

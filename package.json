@@ -1,6 +1,6 @@
 {
   "name": "wdworld",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "本地优先的世界观、小说、OC、TRPG 与酒馆创作工作台",
   "engines": {
     "node": ">=22.12.0"
@@ -25,7 +25,9 @@
     "electron:dev": "electron .",
     "electron:build": "npm run build && electron-builder",
     "package": "npm run build && node scripts/package.js",
-    "test:lan": "npm run build && node scripts/test-lan-desktop.js"
+    "test:lan": "npm run build && node scripts/test-lan-desktop.js",
+    "test:characters": "npm run build && node scripts/test-characters-desktop.js",
+    "test:layout": "npm run build && node scripts/test-layout-desktop.js"
   },
   "build": {
     "appId": "com.wdworld.app",
@@ -72,7 +74,7 @@
     "@vitejs/plugin-react": "^4.2.1",
     "@vitest/coverage-v8": "^3.2.6",
     "autoprefixer": "^10.4.18",
-    "electron": "^43.0.0",
+    "electron": "43.3.0",
     "electron-builder": "^26.15.3",
     "eslint": "^9.39.1",
     "eslint-config-prettier": "^10.1.8",

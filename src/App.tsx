@@ -1,3 +1,6 @@
+import { BookOpen, Home, Users, Globe, Network, Clock, Feather, Coffee, Dices } from 'lucide-react'
+import { CreationOverview } from '@/app/CreationOverview'
+import { CharacterWorkspaceContainer } from '@/app/CharacterWorkspaceContainer'
 import { t, message } from '@/lib/i18n'
 import { useStore } from '@/store'
 import { WelcomePage } from '@/components/WelcomePage'
@@ -13,11 +16,14 @@ import type { CreationMode } from '@/types'
 import { LanWorkspace } from '@/features/lan/LanWorkspace'
 import { LanguagePicker, useLanguage } from '@/lib/i18n'
 
+type AppView = AppMode | 'lan' | 'overview' | 'graph' | 'timeline'
+const navIcons = { world: Globe, oc: Users, novel: Feather, tavern: Coffee, trpg: Dices }
 function App() {
   const { currentProject, database } = useStore()
   useLanguage()
   const [selectedMode, setSelectedMode] = useState<CreationMode | null>(null)
-  const [view, setView] = useState<AppMode | 'lan'>('world')
+  const [roomMode, setRoomMode] = useState<'trpg' | 'tavern'>()
+  const [view, setView] = useState<AppView>('world')
   const [switching, setSwitching] = useState(false)
   const [busy, setBusy] = useState(false)
   const [modeError, setModeError] = useState('')
@@ -105,7 +111,7 @@ function App() {
       </>
     )
   const projectMode = creationMode(currentProject.mode)
-  const switchMode = async (next: AppMode | 'lan') => {
+  const switchMode = async (next: AppView, nextRoomMode?: 'trpg' | 'tavern') => {
     if (switching || busy || view === next) return
     setSwitching(true)
     setModeError('')
@@ -113,6 +119,7 @@ function App() {
       await flushDrafts()
       await useStore.getState().saveProject()
       if (useStore.getState().saveStatus === 'error') throw new Error(t('保存失败，请重试后再切换模式'))
+      setRoomMode(nextRoomMode)
       setView(next)
     } catch (e) {
       setModeError(e instanceof Error ? e.message : t('切换失败'))
@@ -123,7 +130,23 @@ function App() {
   return (
     <div className="app-modes">
       <nav className="mode-bar" aria-label={t('创作模式')}>
-        <strong>WD WORLD</strong>
+        <div className="notebook-brand">
+          <BookOpen size={40} />
+          <strong>WD WORLD</strong>
+          <small>WORLD & CHARACTER STUDIO</small>
+        </div>
+        <button className="project-switch" disabled={busy || switching} onClick={() => void returnToModes()}>
+          {currentProject.name}
+          <span>⌄</span>
+        </button>
+        <button
+          aria-current={view === 'overview' ? 'page' : undefined}
+          disabled={busy || switching}
+          onClick={() => void switchMode('overview')}
+        >
+          <Home size={18} />
+          {t('创作总览')}
+        </button>
         {!window.appPreferences && (
           <details>
             <summary>{t('文件')}</summary>
@@ -132,8 +155,9 @@ function App() {
             </button>
           </details>
         )}
-        {MODES.filter((mode) => projectMode === 'free' || mode.id === 'world' || mode.id === projectMode).map(
-          (mode) => (
+        {MODES.filter((mode) => ['oc', 'world'].includes(mode.id))
+          .reverse()
+          .map((mode) => (
             <button
               key={mode.id}
               aria-current={
@@ -143,11 +167,48 @@ function App() {
               title={busy ? t('请先停止生成或等待当前操作完成') : mode.hint}
               onClick={() => void switchMode(mode.id)}
             >
+              {(() => {
+                const Icon = navIcons[mode.id as keyof typeof navIcons]
+                return Icon ? <Icon size={18} /> : null
+              })()}
               {mode.label}
             </button>
-          ),
-        )}
-        {['free', 'trpg', 'tavern'].includes(projectMode) && (
+          ))}
+        <button
+          disabled={busy || switching}
+          aria-current={view === 'graph' ? 'page' : undefined}
+          onClick={() => void switchMode('graph')}
+        >
+          <Network size={18} />
+          {t('关系图谱')}
+        </button>
+        <button
+          disabled={busy || switching}
+          aria-current={view === 'timeline' ? 'page' : undefined}
+          onClick={() => void switchMode('timeline')}
+        >
+          <Clock size={18} />
+          {t('故事时间线')}
+        </button>
+        <span className="nav-section-label">{t('创作扩展')}</span>
+        {MODES.filter((mode) => ['novel', 'tavern', 'trpg'].includes(mode.id)).map((mode) => (
+          <button
+            key={mode.id}
+            aria-current={
+              view === mode.id || (view === 'simulation' && mode.id === 'world') ? 'page' : undefined
+            }
+            disabled={switching || busy}
+            title={busy ? t('请先停止生成或等待当前操作完成') : mode.hint}
+            onClick={() => void switchMode(mode.id)}
+          >
+            {(() => {
+              const Icon = navIcons[mode.id as keyof typeof navIcons]
+              return Icon ? <Icon size={18} /> : null
+            })()}
+            {mode.label}
+          </button>
+        ))}
+        {['free', 'oc', 'trpg', 'tavern'].includes(projectMode) && (
           <button
             disabled={busy || switching}
             aria-current={view === 'lan' ? 'page' : undefined}
@@ -172,8 +233,20 @@ function App() {
         </p>
       )}
       <div className="mode-content">
-        {view === 'lan' ? (
-          <LanWorkspace database={database} project={currentProject} onBusyChange={setBusy} />
+        {view === 'overview' ? (
+          <CreationOverview
+            onOpen={(next, id) => {
+              useStore.getState().selectEntry(id || null)
+              void switchMode(next)
+            }}
+          />
+        ) : view === 'lan' ? (
+          <LanWorkspace
+            database={database}
+            project={currentProject}
+            onBusyChange={setBusy}
+            initialMode={roomMode}
+          />
         ) : view === 'novel' ? (
           <NovelWorkspace
             key={currentProject.id}
@@ -182,12 +255,25 @@ function App() {
             onWorld={() => void switchMode('world')}
             onBusyChange={setBusy}
           />
-        ) : view === 'world' ? (
-          <Workspace profile={projectMode} onExit={() => void returnToModes()} />
+        ) : view === 'oc' ? (
+          <CharacterWorkspaceContainer
+            key={currentProject.id}
+            database={database}
+            projectId={currentProject.id}
+            onBusyChange={setBusy}
+          />
+        ) : ['world', 'graph', 'timeline'].includes(view) ? (
+          <Workspace
+            key={currentProject.id + view}
+            initialView={view === 'graph' || view === 'timeline' ? view : 'editor'}
+            profile={projectMode}
+            onExit={() => void returnToModes()}
+          />
         ) : (
           <StudioWorkspace
+            onOpenConversation={() => void switchMode('lan', view === 'tavern' ? 'tavern' : 'trpg')}
             key={currentProject.id + view}
-            mode={view}
+            mode={view as 'oc' | 'trpg' | 'tavern' | 'simulation'}
             database={database}
             project={currentProject}
             onBusyChange={setBusy}

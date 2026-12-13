@@ -40,7 +40,11 @@ async function main() {
   let app, page
   const errors = []
   const launch = async () => {
-    app = await _electron.launch({ executablePath: require('electron'), args: [root], env })
+    app = await _electron.launch({
+      executablePath: process.env.WDWORLD_TEST_ELECTRON || require('electron'),
+      args: [root],
+      env,
+    })
     page = await app.firstWindow()
     page.setDefaultTimeout(20000)
     page.on('pageerror', (e) => errors.push(e.message))

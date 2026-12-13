@@ -471,37 +471,15 @@ export async function seedMysteryRevivalWorld(
     database.createTimelineEvent(incident.id, '第7夜', '灰雾越界', 70, '灰雾首次跨过环城河，风险等级上调。'),
   ])
 
-  const [mapAsset, linMoAsset, umbrellaAsset, schoolAsset] = await Promise.all([
-    database.createAsset(
-      projectId,
-      'map_image',
-      '临江市调查地图.png',
-      BUILTIN_ASSET_PATHS.map,
-      'image/png',
-      2838691,
-    ),
-    database.createAsset(projectId, 'cover', '林默.png', BUILTIN_ASSET_PATHS.linMo, 'image/png', 1753962),
-    database.createAsset(
-      projectId,
-      'cover',
-      '收容物-黑伞.png',
-      BUILTIN_ASSET_PATHS.blackUmbrella,
-      'image/png',
-      2243848,
-    ),
-    database.createAsset(
-      projectId,
-      'cover',
-      '雾港第七中学.png',
-      BUILTIN_ASSET_PATHS.seventhSchool,
-      'image/png',
-      1692064,
-    ),
-  ])
+  const mapAsset = await database.createAsset(
+    projectId,
+    'map_image',
+    '临江市调查地图.png',
+    BUILTIN_ASSET_PATHS.map,
+    'image/png',
+    2838691,
+  )
   await Promise.all([
-    database.updateEntryCoverAsset(investigator.id, linMoAsset.id),
-    database.updateEntryCoverAsset(umbrella.id, umbrellaAsset.id),
-    database.updateEntryCoverAsset(school.id, schoolAsset.id),
     database.updateEntryMapPosition(city.id, 0.63, 0.43),
     database.updateEntryMapPosition(school.id, 0.58, 0.16),
     database.updateEntryMapPosition(incident.id, 0.26, 0.68),
@@ -511,6 +489,55 @@ export async function seedMysteryRevivalWorld(
   ])
 
   await enhanceMysteryRevivalWorld(database, projectId)
+  await ensureExampleCovers(database, projectId)
 
   return { mapAssetId: mapAsset.id }
+}
+
+const EXAMPLE_COVERS = [
+  { title: '林默', filename: '林默.png', path: BUILTIN_ASSET_PATHS.linMo, size: 1753962 },
+  {
+    title: '收容物：黑伞',
+    filename: '收容物-黑伞.png',
+    path: BUILTIN_ASSET_PATHS.blackUmbrella,
+    size: 2243848,
+  },
+  {
+    title: '雾港第七中学',
+    filename: '雾港第七中学.png',
+    path: BUILTIN_ASSET_PATHS.seventhSchool,
+    size: 1692064,
+  },
+  { title: '周岚', filename: '周岚.png', path: BUILTIN_ASSET_PATHS.zhouLan, size: 3024016 },
+  { title: '陈渡', filename: '陈渡.png', path: BUILTIN_ASSET_PATHS.chenDu, size: 2662869 },
+  {
+    title: '七中旧广播室',
+    filename: '七中旧广播室.png',
+    path: BUILTIN_ASSET_PATHS.schoolRadioRoom,
+    size: 3248376,
+  },
+  {
+    title: '雾港敲门事件',
+    filename: '雾港敲门事件.png',
+    path: BUILTIN_ASSET_PATHS.fogHarborApartment,
+    size: 3092753,
+  },
+]
+
+/** 示例重新打开时只为未设置封面的条目补图，保留已选封面。 */
+export async function ensureExampleCovers(database: Database, projectId: string): Promise<void> {
+  const [entries, assets] = await Promise.all([
+    database.listEntries(projectId),
+    database.getAssets(projectId),
+  ])
+  const entryIndex = new Map(entries.map((entry) => [entry.title, entry]))
+  const assetIndex = new Map(assets.map((asset) => [asset.relativePath, asset]))
+  for (const spec of EXAMPLE_COVERS) {
+    const entry = entryIndex.get(spec.title)
+    if (!entry || entry.coverAssetId) continue
+    const asset =
+      assetIndex.get(spec.path) ??
+      (await database.createAsset(projectId, 'cover', spec.filename, spec.path, 'image/png', spec.size))
+    await database.updateEntryCoverAsset(entry.id, asset.id)
+  }
 }

@@ -24,7 +24,11 @@ async function main() {
   let app
   const errors = []
   try {
-    app = await _electron.launch({ executablePath: require('electron'), args: [root], env })
+    app = await _electron.launch({
+      executablePath: process.env.WDWORLD_TEST_ELECTRON || require('electron'),
+      args: [root],
+      env,
+    })
     const capture = async (name) => {
       const encoded = await app.evaluate(async ({ BrowserWindow }) => {
         const win = BrowserWindow.getAllWindows().find((win) =>
@@ -90,7 +94,7 @@ async function main() {
     await create('trpg', 'TRPG world')
     assert.equal(
       await page.locator('.mode-bar').getByRole('button', { name: 'OC creator', exact: true }).count(),
-      0,
+      1,
     )
     assert.equal(
       await page.locator('.view-switcher').getByRole('button', { name: 'Map', exact: true }).count(),
@@ -317,7 +321,11 @@ async function main() {
     await mode('Switch creation mode')
     await capture('mode-picker-en.png')
     await app.close()
-    app = await _electron.launch({ executablePath: require('electron'), args: [root], env })
+    app = await _electron.launch({
+      executablePath: process.env.WDWORLD_TEST_ELECTRON || require('electron'),
+      args: [root],
+      env,
+    })
     const reopened = await app.firstWindow()
     await reopened.getByRole('heading', { name: 'Choose how you create' }).waitFor()
     assert.equal(await reopened.locator('.language-picker').inputValue(), 'en')
@@ -326,6 +334,7 @@ async function main() {
     assert.equal(await reopened.getByTitle('Open TRPG world', { exact: true }).count(), 0)
     await reopened.getByTitle('Open OC world', { exact: true }).click()
     await reopened.locator('.mode-bar').getByRole('button', { name: 'OC creator', exact: true }).click()
+    await reopened.getByLabel('Select character', { exact: true }).selectOption({ label: '中文角色原文' })
     assert.equal(await reopened.getByLabel('Character name', { exact: true }).inputValue(), '中文角色原文')
     console.log(
       'LAN browser clients, host-only AI, GM isolation, encryption, mode isolation and full UI language passed. Profile: ' +

@@ -155,7 +155,11 @@ async function main() {
   let page
   const errors = []
   const launch = async () => {
-    app = await _electron.launch({ executablePath: require('electron'), args: [root], env })
+    app = await _electron.launch({
+      executablePath: process.env.WDWORLD_TEST_ELECTRON || require('electron'),
+      args: [root],
+      env,
+    })
     page = await app.firstWindow()
     page.setDefaultTimeout(12000)
     page.on('pageerror', (error) => errors.push(error.message))
@@ -300,6 +304,33 @@ async function main() {
     await page.getByRole('button', { name: '追加这些章节' }).click()
     await page.getByLabel('章节标题', { exact: true }).waitFor()
     await step('辅助写作')
+    await page
+      .locator('.novel-assistant-switch')
+      .getByRole('button', { name: '章节资料', exact: true })
+      .click()
+    await page.locator('.novel-assistant-sources').waitFor()
+    await page
+      .locator('.novel-assistant-switch')
+      .getByRole('button', { name: '创作助手', exact: true })
+      .click()
+    await page
+      .locator('.tiptap')
+      .fill(Array.from({ length: 75 }, (_, index) => '长章节布局验收 · ' + (index + 1)).join('\n'))
+    const writingPane = page.locator('.novel-main')
+    await writingPane.evaluate((element) => {
+      element.scrollTop = element.scrollHeight
+    })
+    assert(await writingPane.evaluate((element) => element.scrollTop > 0))
+    await page.locator('.novel-chapter-rail').waitFor()
+    await page
+      .locator('.novel-assistant-switch')
+      .getByRole('button', { name: '章节资料', exact: true })
+      .click()
+    await page.locator('.novel-assistant-sources').waitFor()
+    await page
+      .locator('.novel-assistant-switch')
+      .getByRole('button', { name: '创作助手', exact: true })
+      .click()
     await page.locator('.tiptap').fill('雨停了。')
     await generate('续写本章')
     await page.getByRole('button', { name: '采纳结果' }).click()
@@ -392,6 +423,7 @@ async function main() {
     await page.getByRole('button', { name: '世界资料库', exact: true }).click()
     const sidebar = page.locator('.workspace-sidebar')
     await sidebar.getByRole('button', { name: '林默', exact: true }).click()
+    await page.getByRole('button', { name: '编辑条目', exact: true }).click()
     // Former effect feedback loop blanked the title after one second, then
     // alternated between the old and empty values forever.
     for (let i = 0; i < 6; i++) {
@@ -403,10 +435,12 @@ async function main() {
     await page.getByLabel('条目摘要', { exact: true }).fill('连续编辑摘要仍然保留')
     await sidebar.getByRole('button', { name: /^设定/ }).click()
     await sidebar.getByRole('button', { name: '记忆规则', exact: true }).click()
+    await page.getByRole('button', { name: '编辑条目', exact: true }).click()
     await waitInput('条目标题', '记忆规则')
     assert.equal(await page.getByLabel('条目标题', { exact: true }).inputValue(), '记忆规则')
     await page.getByLabel('条目摘要', { exact: true }).fill('第二个条目的独立草稿')
     await sidebar.getByRole('button', { name: '林默·改名验证', exact: true }).click()
+    await page.getByRole('button', { name: '编辑条目', exact: true }).click()
     await waitInput('条目标题', '林默·改名验证')
     assert.equal(await page.getByLabel('条目摘要', { exact: true }).inputValue(), '连续编辑摘要仍然保留')
     await page.getByLabel('条目标题', { exact: true }).fill('林默')

@@ -1,3 +1,5 @@
+import { TrpgLiveControls } from './TrpgLiveControls'
+import { WorkshopNavigation } from './WorkshopNavigation'
 import { t, message } from '@/lib/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { saveAs } from 'file-saver'
@@ -23,6 +25,7 @@ import { SeedControls } from './seed'
 import { TavernWorkshop } from './TavernWorkshop'
 import { ScenarioWorkshop } from './ScenarioWorkshop'
 import { TrpgWorkshop } from './TrpgWorkshop'
+import { TrpgSceneCards } from './TrpgSceneCards'
 import { parseTavernWorld } from './tavernWorld'
 import '@/features/novel/novel.css'
 
@@ -31,7 +34,9 @@ export function StudioWorkspace({
   database,
   project,
   onBusyChange,
+  onOpenConversation,
 }: {
+  onOpenConversation?: () => void
   mode: StudioMode
   database: Database
   project: Project
@@ -39,10 +44,13 @@ export function StudioWorkspace({
 }) {
   const session = useStudioSession(database, project.id, mode)
   const { doc, change, dirty, error, setError, busy, stream, progress, flush } = session
+  const projectAssets = useStore((state) => state.projectAssets)
   const entries = useStore((s) => s.entries)
   const relations = useStore((s) => s.relations)
   const saveStatus = useStore((s) => s.saveStatus)
   const saveError = useStore((s) => s.saveError)
+  const [activeSection, setActiveSection] = useState(mode === 'trpg' ? 'scene' : 'draft')
+  const editorPane = useRef<HTMLElement>(null)
   const [settings, setSettings] = useState(false)
   const [model, setModel] = useState('')
   const [notice, setNotice] = useState('')
@@ -140,7 +148,7 @@ export function StudioWorkspace({
       setNotice(revert ? t('已恢复变更前的正文') : t('已确认并更新世界设定'))
     })
   return (
-    <section className="studio-shell">
+    <section className="studio-shell workshop-shell" data-workshop={mode} data-section={activeSection}>
       <header className="studio-heading">
         <div>
           <small>
@@ -151,6 +159,11 @@ export function StudioWorkspace({
           <p>{description}</p>
         </div>
         <div className="studio-actions">
+          {(mode === 'tavern' || mode === 'trpg') && onOpenConversation && (
+            <button disabled={busy || working} onClick={onOpenConversation}>
+              {mode === 'trpg' ? t('进入跑团房间') : t('进入对话房间')}
+            </button>
+          )}
           <span role="status">
             {saveStatus === 'error'
               ? t('保存失败，请重试')
@@ -180,8 +193,16 @@ export function StudioWorkspace({
           {notice}
         </p>
       )}
+      <WorkshopNavigation
+        mode={mode}
+        active={activeSection}
+        onSelect={(section) => {
+          setActiveSection(section)
+          editorPane.current?.scrollTo({ top: 0 })
+        }}
+      />
       <div className="studio-layout">
-        <main className="studio-editor">
+        <main ref={editorPane} className="studio-editor">
           {mode === 'trpg' && (
             <TrpgWorkshop
               doc={doc}
@@ -194,10 +215,126 @@ export function StudioWorkspace({
               random={() => void session.run('trpg-world')}
             />
           )}
-          {mode === 'tavern' && (
-            <ScenarioWorkshop doc={doc} change={change} disabled={busy || working} onError={setError} />
+          {mode === 'trpg' && (
+            <section id="workshop-scene" className="studio-card trpg-scene-workspace">
+              <div className="trpg-scene-heading">
+                <span className="notebook-eyebrow">CURRENT SCENE</span>
+                <h2>{draft.name || t('场景与分支')}</h2>
+                <p>{draft.system}</p>
+              </div>
+              <TrpgSceneCards
+                projectId={project.id}
+                assets={projectAssets.filter((asset) => asset.mimeType.startsWith('image/'))}
+                covers={doc.trpgSceneCovers}
+                disabled={busy || working}
+                onCoverChange={(key, assetId) =>
+                  change((current) => {
+                    const covers = { ...current.trpgSceneCovers }
+                    if (assetId) covers[key] = assetId
+                    else delete covers[key]
+                    return { ...current, trpgSceneCovers: covers }
+                  })
+                }
+                scenes={draft.scenes}
+                clues={draft.clues}
+                onCluesChange={(value) => field('clues', value)}
+              />
+              <div className="trpg-scene-layout">
+                <div className="trpg-scene-main">
+                  <label>
+                    {FIELDS.trpg.scenes}
+                    <textarea
+                      aria-label={FIELDS.trpg.scenes}
+                      value={draft.scenes}
+                      onChange={(e) => field('scenes', e.target.value)}
+                      rows={9}
+                    />
+                  </label>
+                  <div className="trpg-scene-pair">
+                    <label>
+                      {FIELDS.trpg.premise}
+                      <textarea
+                        aria-label={FIELDS.trpg.premise}
+                        value={draft.premise}
+                        onChange={(e) => field('premise', e.target.value)}
+                        rows={6}
+                      />
+                    </label>
+                    <label>
+                      {FIELDS.trpg.hooks}
+                      <textarea
+                        aria-label={FIELDS.trpg.hooks}
+                        value={draft.hooks}
+                        onChange={(e) => field('hooks', e.target.value)}
+                        rows={6}
+                      />
+                    </label>
+                  </div>
+                </div>
+                <aside className="trpg-scene-aside">
+                  <label>
+                    {FIELDS.trpg.npcs}
+                    <textarea
+                      aria-label={FIELDS.trpg.npcs}
+                      value={draft.npcs}
+                      onChange={(e) => field('npcs', e.target.value)}
+                      rows={10}
+                    />
+                  </label>
+                  <label>
+                    {FIELDS.trpg.encounters}
+                    <textarea
+                      aria-label={FIELDS.trpg.encounters}
+                      value={draft.encounters}
+                      onChange={(e) => field('encounters', e.target.value)}
+                      rows={7}
+                    />
+                  </label>
+                </aside>
+              </div>
+            </section>
           )}
-          <section className="studio-card">
+          {mode === 'trpg' && (
+            <section id="workshop-clues" className="studio-card trpg-clues-workspace">
+              <span className="notebook-eyebrow">KEEPER NOTES</span>
+              <h2>{t('线索与获取途径')}</h2>
+              <div className="trpg-scene-pair">
+                <label>
+                  {FIELDS.trpg.clues}
+                  <textarea
+                    aria-label={FIELDS.trpg.clues}
+                    value={draft.clues}
+                    onChange={(e) => field('clues', e.target.value)}
+                    rows={15}
+                  />
+                </label>
+                <label>
+                  {FIELDS.trpg.secrets}
+                  <textarea
+                    aria-label={FIELDS.trpg.secrets}
+                    value={draft.secrets}
+                    onChange={(e) => field('secrets', e.target.value)}
+                    rows={15}
+                  />
+                </label>
+              </div>
+            </section>
+          )}
+          {mode === 'trpg' && (
+            <section id="workshop-log" className="studio-card trpg-clues-workspace">
+              <h2>{t('实际跑团记录')}</h2>
+              <label>
+                {FIELDS.trpg.sessionLog}
+                <textarea
+                  aria-label={FIELDS.trpg.sessionLog}
+                  value={draft.sessionLog}
+                  onChange={(e) => field('sessionLog', e.target.value)}
+                  rows={8}
+                />
+              </label>
+            </section>
+          )}
+          <section id="workshop-draft" className="studio-card workshop-draft">
             <h2>{mode === 'simulation' ? t('变更条件') : t('创作草稿')}</h2>
             <div className="studio-fields">
               {Object.entries(FIELDS[mode]).map(([key, label]) => (
@@ -283,28 +420,6 @@ export function StudioWorkspace({
               <div className="studio-actions">
                 <button
                   onClick={() =>
-                    change((d) => ({
-                      ...d,
-                      drafts: {
-                        ...d.drafts,
-                        tavern: {
-                          ...d.drafts.tavern,
-                          name: d.drafts.tavern.name || d.drafts.oc.name,
-                          description:
-                            d.drafts.tavern.description ||
-                            [d.drafts.oc.appearance, d.drafts.oc.background, d.drafts.oc.motivation]
-                              .filter(Boolean)
-                              .join('\n\n'),
-                          personality: d.drafts.tavern.personality || d.drafts.oc.personality,
-                        },
-                      },
-                    }))
-                  }
-                >
-                  {t('从 OC 填充空白字段')}
-                </button>
-                <button
-                  onClick={() =>
                     void action(() => download(characterCard(draft, doc.book), draft.name || t('角色卡')))
                   }
                 >
@@ -318,7 +433,10 @@ export function StudioWorkspace({
             <TavernWorkshop doc={doc} change={change} disabled={busy || working} onError={setError} />
           )}
           {mode === 'tavern' && (
-            <section className="studio-card">
+            <ScenarioWorkshop doc={doc} change={change} disabled={busy || working} onError={setError} />
+          )}
+          {mode === 'tavern' && (
+            <section id="workshop-book" className="studio-card">
               <h2>{t('世界书制作')}</h2>
               <p className="studio-muted">
                 {t('触发词用逗号分隔；常驻条目无需触发词。导出文件为明文，不包含 API 配置。')}
@@ -561,6 +679,26 @@ export function StudioWorkspace({
           )}
         </main>
         <aside className="studio-assistant">
+          {mode === 'tavern' && (
+            <section className="tavern-card-preview">
+              <h2>{draft.name || t('当前角色卡草稿')}</h2>
+              <p>{draft.description || t('等待补充角色故事')}</p>
+            </section>
+          )}
+          {mode === 'trpg' && (
+            <div className="trpg-host-panel">
+              <TrpgLiveControls
+                projectId={project.id}
+                onOpenRoom={onOpenConversation}
+                navigationDisabled={busy || working}
+              />
+              <h2>{t('本次团务')}</h2>
+              <p>
+                <strong>{draft.name || project.name}</strong>
+              </p>
+              <p>{draft.premise || t('尚未填写玩家可见背景')}</p>
+            </div>
+          )}
           <h2>{t('AI 创作助手')}</h2>
           <p className="studio-muted">
             {t('当前模型：')}

@@ -1,248 +1,33 @@
+import { SCHEMA_VERSION, INITIAL_SQL, migrations } from '@/infrastructure/persistence/schema'
+import {
+  commitCharacter,
+  readCharacterProfile,
+  readStudio,
+  writeStudio,
+} from '@/infrastructure/persistence/characterRepository'
+import { type ProfileFields, type CharacterProfile } from '@/modules/characters/domain/profile'
 import initSqlJs, { Database as SqlJsDatabase, SqlJsStatic, SqlValue } from 'sql.js'
 import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url'
-import {
-  Project,
-  Entry,
-  Tag,
-  Relation,
-  Alias,
-  Asset,
-  Anchor,
-  TimelineEvent,
-  Template,
-  EntryType,
-  EntryStatus,
-  EntryVisibility,
-  CustomFieldSchema,
-  CustomFieldValue,
-  BUILTIN_FIELD_SCHEMAS,
-  Era,
-} from '@/types'
+import { Project, EntryType } from '@/types'
 import { generateId, generateSlug, getNow } from '@/lib/utils'
 import { emptyNovel, textToHtml, validateNovel, type NovelDocument } from '@/features/novel/model'
 import { emptyStudio, validateStudio, remapStudio, type StudioDocument } from '@/features/studio/model'
-import { cacheAssetData, cachedAssetData } from '@/lib/assetSources'
-
-const SCHEMA_VERSION = 5
-
-const migrations: Array<{ fromVersion: number; toVersion: number; sql: string[] }> = [
-  {
-    fromVersion: 1,
-    toVersion: 2,
-    sql: [
-      `CREATE TABLE IF NOT EXISTS custom_field_schemas (
-      id TEXT PRIMARY KEY, project_id TEXT, key TEXT NOT NULL, label TEXT NOT NULL,
-      type TEXT NOT NULL, entry_type TEXT, required INTEGER DEFAULT 0,
-      options TEXT DEFAULT '[]', placeholder TEXT DEFAULT '', default_value TEXT,
-      sort_order INTEGER DEFAULT 0, group_label TEXT DEFAULT '',
-      is_builtin INTEGER DEFAULT 0, created_at TEXT NOT NULL
-    )`,
-      `CREATE TABLE IF NOT EXISTS custom_field_values (
-      entry_id TEXT NOT NULL, field_id TEXT NOT NULL, value_text TEXT DEFAULT '',
-      updated_at TEXT NOT NULL,
-      PRIMARY KEY (entry_id, field_id),
-      FOREIGN KEY (entry_id) REFERENCES entries(id) ON DELETE CASCADE
-    )`,
-      `CREATE TABLE IF NOT EXISTS eras (
-      id TEXT PRIMARY KEY, project_id TEXT NOT NULL, parent_id TEXT,
-      name TEXT NOT NULL, short_name TEXT DEFAULT '', start_sort_value REAL NOT NULL,
-      end_sort_value REAL NOT NULL, description TEXT DEFAULT '',
-      color TEXT DEFAULT '#6366f1', created_at TEXT NOT NULL,
-      FOREIGN KEY (project_id) REFERENCES projects(id),
-      FOREIGN KEY (parent_id) REFERENCES eras(id)
-    )`,
-      `CREATE INDEX IF NOT EXISTS idx_eras_project ON eras(project_id);`,
-      `UPDATE backlinks SET project_id = COALESCE((SELECT project_id FROM entries e WHERE e.id = backlinks.source_entry_id), '')
-      WHERE project_id IS NULL OR project_id = ''`,
-    ],
-  },
-]
-
-const INITIAL_SQL = `
-CREATE TABLE IF NOT EXISTS project_modes (project_id TEXT PRIMARY KEY, mode TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS studio_documents (
-  project_id TEXT PRIMARY KEY REFERENCES projects(id),
-  document TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS novel_documents (
-  project_id TEXT PRIMARY KEY REFERENCES projects(id),
-  document TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS asset_data (
-  asset_id TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,
-  data_url TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS projects (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  slug TEXT NOT NULL UNIQUE,
-  description TEXT DEFAULT '',
-  schema_version INTEGER NOT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS entries (
-  id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL,
-  type TEXT NOT NULL,
-  title TEXT NOT NULL,
-  slug TEXT NOT NULL,
-  summary TEXT DEFAULT '',
-  content TEXT DEFAULT '',
-  status TEXT NOT NULL DEFAULT 'draft',
-  visibility TEXT NOT NULL DEFAULT 'private',
-  region TEXT DEFAULT '',
-  condition TEXT DEFAULT '',
-  occupants TEXT DEFAULT '',
-  cover_asset_id TEXT,
-  map_position_x REAL,
-  map_position_y REAL,
-  anchor_id TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  archived_at TEXT,
-  FOREIGN KEY (project_id) REFERENCES projects(id)
-);
-
-CREATE TABLE IF NOT EXISTS entry_aliases (
-  id TEXT PRIMARY KEY,
-  entry_id TEXT NOT NULL,
-  value TEXT NOT NULL,
-  normalized_value TEXT NOT NULL,
-  FOREIGN KEY (entry_id) REFERENCES entries(id)
-);
-
-CREATE TABLE IF NOT EXISTS tags (
-  id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL,
-  name TEXT NOT NULL,
-  color TEXT,
-  created_at TEXT NOT NULL,
-  FOREIGN KEY (project_id) REFERENCES projects(id)
-);
-
-CREATE TABLE IF NOT EXISTS entry_tags (
-  entry_id TEXT NOT NULL,
-  tag_id TEXT NOT NULL,
-  PRIMARY KEY (entry_id, tag_id),
-  FOREIGN KEY (entry_id) REFERENCES entries(id),
-  FOREIGN KEY (tag_id) REFERENCES tags(id)
-);
-
-CREATE TABLE IF NOT EXISTS relations (
-  id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL,
-  source_entry_id TEXT NOT NULL,
-  target_entry_id TEXT NOT NULL,
-  type TEXT NOT NULL,
-  direction TEXT NOT NULL DEFAULT 'directed',
-  note TEXT DEFAULT '',
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  FOREIGN KEY (project_id) REFERENCES projects(id),
-  FOREIGN KEY (source_entry_id) REFERENCES entries(id),
-  FOREIGN KEY (target_entry_id) REFERENCES entries(id)
-);
-
-CREATE TABLE IF NOT EXISTS assets (
-  id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL,
-  kind TEXT NOT NULL,
-  filename TEXT NOT NULL,
-  relative_path TEXT NOT NULL,
-  mime_type TEXT NOT NULL,
-  size INTEGER NOT NULL,
-  checksum TEXT,
-  created_at TEXT NOT NULL,
-  FOREIGN KEY (project_id) REFERENCES projects(id)
-);
-
-CREATE TABLE IF NOT EXISTS backlinks (
-  id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL,
-  source_entry_id TEXT NOT NULL,
-  target_entry_id TEXT NOT NULL,
-  link_text TEXT DEFAULT '',
-  created_at TEXT NOT NULL,
-  FOREIGN KEY (project_id) REFERENCES projects(id),
-  FOREIGN KEY (source_entry_id) REFERENCES entries(id),
-  FOREIGN KEY (target_entry_id) REFERENCES entries(id)
-);
-
-CREATE TABLE IF NOT EXISTS anchors (
-  id TEXT PRIMARY KEY,
-  entry_id TEXT NOT NULL,
-  label TEXT NOT NULL,
-  x REAL NOT NULL,
-  y REAL NOT NULL,
-  notes TEXT DEFAULT '',
-  created_at TEXT NOT NULL,
-  FOREIGN KEY (entry_id) REFERENCES entries(id)
-);
-
-CREATE TABLE IF NOT EXISTS timeline_events (
-  id TEXT PRIMARY KEY,
-  entry_id TEXT NOT NULL,
-  point_label TEXT DEFAULT '',
-  title TEXT NOT NULL,
-  sort_value REAL NOT NULL,
-  description TEXT DEFAULT '',
-  created_at TEXT NOT NULL,
-  FOREIGN KEY (entry_id) REFERENCES entries(id)
-);
-
-CREATE TABLE IF NOT EXISTS templates (
-  id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL,
-  name TEXT NOT NULL,
-  type TEXT NOT NULL,
-  description TEXT DEFAULT '',
-  content TEXT DEFAULT '',
-  tags TEXT DEFAULT '[]',
-  aliases TEXT DEFAULT '[]',
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  FOREIGN KEY (project_id) REFERENCES projects(id)
-);
-
-CREATE TABLE IF NOT EXISTS custom_field_schemas (
-  id TEXT PRIMARY KEY,
-  project_id TEXT,
-  key TEXT NOT NULL,
-  label TEXT NOT NULL,
-  type TEXT NOT NULL,
-  entry_type TEXT,
-  required INTEGER DEFAULT 0,
-  options TEXT DEFAULT '[]',
-  placeholder TEXT DEFAULT '',
-  default_value TEXT,
-  sort_order INTEGER DEFAULT 0,
-  group_label TEXT DEFAULT '',
-  is_builtin INTEGER DEFAULT 0,
-  created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS custom_field_values (
-  entry_id TEXT NOT NULL,
-  field_id TEXT NOT NULL,
-  value_text TEXT DEFAULT '',
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY (entry_id, field_id),
-  FOREIGN KEY (entry_id) REFERENCES entries(id) ON DELETE CASCADE
-);
-
-CREATE UNIQUE INDEX IF NOT EXISTS idx_entries_project_slug ON entries(project_id, slug);
-CREATE INDEX IF NOT EXISTS idx_entries_project_type ON entries(project_id, type);
-CREATE INDEX IF NOT EXISTS idx_entries_project_updated ON entries(project_id, updated_at DESC);
-CREATE INDEX IF NOT EXISTS idx_entries_region ON entries(region);
-CREATE INDEX IF NOT EXISTS idx_relations_source ON relations(source_entry_id);
-CREATE INDEX IF NOT EXISTS idx_relations_target ON relations(target_entry_id);
-CREATE INDEX IF NOT EXISTS idx_timeline_entry_sort ON timeline_events(entry_id, sort_value);
-CREATE INDEX IF NOT EXISTS idx_cf_schemas_project ON custom_field_schemas(project_id);
-CREATE INDEX IF NOT EXISTS idx_cf_values_entry ON custom_field_values(entry_id);
-`
-
+import { cachedAssetData } from '@/lib/assetSources'
+export {
+  saveProjectData,
+  loadProjectData,
+  saveRecentProjects,
+  loadRecentProjects,
+  listStoredProjects,
+  deleteStoredProject,
+} from '@/infrastructure/persistence/projectFiles'
+import { EntryRepository } from '@/infrastructure/persistence/EntryRepository'
+import { MetadataRepository } from '@/infrastructure/persistence/MetadataRepository'
+import { AssetRepository } from '@/infrastructure/persistence/AssetRepository'
+import { RelationRepository } from '@/infrastructure/persistence/RelationRepository'
+import { MapRepository } from '@/infrastructure/persistence/MapRepository'
+import { TimelineRepository } from '@/infrastructure/persistence/TimelineRepository'
+import { TemplateRepository } from '@/infrastructure/persistence/TemplateRepository'
 let sqlJsInstance: SqlJsStatic | null = null
 
 async function getSqlJs(): Promise<SqlJsStatic> {
@@ -363,1323 +148,448 @@ export class Database {
       : 'free'
   }
 
-  async createEntry(
+  createEntry(
+    ...args: Parameters<EntryRepository['createEntry']>
+  ): ReturnType<EntryRepository['createEntry']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new EntryRepository(this.db).createEntry(...args)
+  }
+
+  getEntry(...args: Parameters<EntryRepository['getEntry']>): ReturnType<EntryRepository['getEntry']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new EntryRepository(this.db).getEntry(...args)
+  }
+
+  updateEntry(
+    ...args: Parameters<EntryRepository['updateEntry']>
+  ): ReturnType<EntryRepository['updateEntry']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new EntryRepository(this.db).updateEntry(...args)
+  }
+
+  deleteEntry(
+    ...args: Parameters<EntryRepository['deleteEntry']>
+  ): ReturnType<EntryRepository['deleteEntry']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new EntryRepository(this.db).deleteEntry(...args)
+  }
+
+  listEntries(
+    ...args: Parameters<EntryRepository['listEntries']>
+  ): ReturnType<EntryRepository['listEntries']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new EntryRepository(this.db).listEntries(...args)
+  }
+
+  searchEntries(
+    ...args: Parameters<EntryRepository['searchEntries']>
+  ): ReturnType<EntryRepository['searchEntries']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new EntryRepository(this.db).searchEntries(...args)
+  }
+
+  createTag(
+    ...args: Parameters<MetadataRepository['createTag']>
+  ): ReturnType<MetadataRepository['createTag']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MetadataRepository(this.db).createTag(...args)
+  }
+
+  getTags(...args: Parameters<MetadataRepository['getTags']>): ReturnType<MetadataRepository['getTags']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MetadataRepository(this.db).getTags(...args)
+  }
+
+  updateTag(
+    ...args: Parameters<MetadataRepository['updateTag']>
+  ): ReturnType<MetadataRepository['updateTag']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MetadataRepository(this.db).updateTag(...args)
+  }
+
+  deleteTag(
+    ...args: Parameters<MetadataRepository['deleteTag']>
+  ): ReturnType<MetadataRepository['deleteTag']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MetadataRepository(this.db).deleteTag(...args)
+  }
+
+  getEntryTags(
+    ...args: Parameters<MetadataRepository['getEntryTags']>
+  ): ReturnType<MetadataRepository['getEntryTags']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MetadataRepository(this.db).getEntryTags(...args)
+  }
+
+  addTagToEntry(
+    ...args: Parameters<MetadataRepository['addTagToEntry']>
+  ): ReturnType<MetadataRepository['addTagToEntry']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MetadataRepository(this.db).addTagToEntry(...args)
+  }
+
+  removeTagFromEntry(
+    ...args: Parameters<MetadataRepository['removeTagFromEntry']>
+  ): ReturnType<MetadataRepository['removeTagFromEntry']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MetadataRepository(this.db).removeTagFromEntry(...args)
+  }
+
+  createAlias(
+    ...args: Parameters<MetadataRepository['createAlias']>
+  ): ReturnType<MetadataRepository['createAlias']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MetadataRepository(this.db).createAlias(...args)
+  }
+
+  getEntryAliases(
+    ...args: Parameters<MetadataRepository['getEntryAliases']>
+  ): ReturnType<MetadataRepository['getEntryAliases']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MetadataRepository(this.db).getEntryAliases(...args)
+  }
+
+  deleteAlias(
+    ...args: Parameters<MetadataRepository['deleteAlias']>
+  ): ReturnType<MetadataRepository['deleteAlias']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MetadataRepository(this.db).deleteAlias(...args)
+  }
+
+  createAsset(
+    ...args: Parameters<AssetRepository['createAsset']>
+  ): ReturnType<AssetRepository['createAsset']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new AssetRepository(this.db).createAsset(...args)
+  }
+
+  getAssets(...args: Parameters<AssetRepository['getAssets']>): ReturnType<AssetRepository['getAssets']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new AssetRepository(this.db).getAssets(...args)
+  }
+
+  deleteAsset(
+    ...args: Parameters<AssetRepository['deleteAsset']>
+  ): ReturnType<AssetRepository['deleteAsset']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new AssetRepository(this.db).deleteAsset(...args)
+  }
+
+  updateEntryCoverAsset(
+    ...args: Parameters<AssetRepository['updateEntryCoverAsset']>
+  ): ReturnType<AssetRepository['updateEntryCoverAsset']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new AssetRepository(this.db).updateEntryCoverAsset(...args)
+  }
+
+  searchByTag(
+    ...args: Parameters<MetadataRepository['searchByTag']>
+  ): ReturnType<MetadataRepository['searchByTag']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MetadataRepository(this.db).searchByTag(...args)
+  }
+
+  searchTags(
+    ...args: Parameters<MetadataRepository['searchTags']>
+  ): ReturnType<MetadataRepository['searchTags']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MetadataRepository(this.db).searchTags(...args)
+  }
+
+  createRelation(
+    ...args: Parameters<RelationRepository['createRelation']>
+  ): ReturnType<RelationRepository['createRelation']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new RelationRepository(this.db).createRelation(...args)
+  }
+
+  getRelations(
+    ...args: Parameters<RelationRepository['getRelations']>
+  ): ReturnType<RelationRepository['getRelations']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new RelationRepository(this.db).getRelations(...args)
+  }
+
+  getEntryRelations(
+    ...args: Parameters<RelationRepository['getEntryRelations']>
+  ): ReturnType<RelationRepository['getEntryRelations']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new RelationRepository(this.db).getEntryRelations(...args)
+  }
+
+  updateRelation(
+    ...args: Parameters<RelationRepository['updateRelation']>
+  ): ReturnType<RelationRepository['updateRelation']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new RelationRepository(this.db).updateRelation(...args)
+  }
+
+  deleteRelation(
+    ...args: Parameters<RelationRepository['deleteRelation']>
+  ): ReturnType<RelationRepository['deleteRelation']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new RelationRepository(this.db).deleteRelation(...args)
+  }
+
+  getBacklinks(
+    ...args: Parameters<RelationRepository['getBacklinks']>
+  ): ReturnType<RelationRepository['getBacklinks']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new RelationRepository(this.db).getBacklinks(...args)
+  }
+
+  addBacklink(
+    ...args: Parameters<RelationRepository['addBacklink']>
+  ): ReturnType<RelationRepository['addBacklink']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new RelationRepository(this.db).addBacklink(...args)
+  }
+
+  fullTextSearch(
+    ...args: Parameters<EntryRepository['fullTextSearch']>
+  ): ReturnType<EntryRepository['fullTextSearch']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new EntryRepository(this.db).fullTextSearch(...args)
+  }
+
+  getProjectStats(
+    ...args: Parameters<EntryRepository['getProjectStats']>
+  ): ReturnType<EntryRepository['getProjectStats']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new EntryRepository(this.db).getProjectStats(...args)
+  }
+
+  createAnchor(
+    ...args: Parameters<MapRepository['createAnchor']>
+  ): ReturnType<MapRepository['createAnchor']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MapRepository(this.db).createAnchor(...args)
+  }
+
+  getAnchors(...args: Parameters<MapRepository['getAnchors']>): ReturnType<MapRepository['getAnchors']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MapRepository(this.db).getAnchors(...args)
+  }
+
+  deleteAnchor(
+    ...args: Parameters<MapRepository['deleteAnchor']>
+  ): ReturnType<MapRepository['deleteAnchor']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MapRepository(this.db).deleteAnchor(...args)
+  }
+
+  updateEntryMapPosition(
+    ...args: Parameters<MapRepository['updateEntryMapPosition']>
+  ): ReturnType<MapRepository['updateEntryMapPosition']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MapRepository(this.db).updateEntryMapPosition(...args)
+  }
+
+  updateEntryAnchor(
+    ...args: Parameters<MapRepository['updateEntryAnchor']>
+  ): ReturnType<MapRepository['updateEntryAnchor']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MapRepository(this.db).updateEntryAnchor(...args)
+  }
+
+  getEntriesWithMapPosition(
+    ...args: Parameters<MapRepository['getEntriesWithMapPosition']>
+  ): ReturnType<MapRepository['getEntriesWithMapPosition']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new MapRepository(this.db).getEntriesWithMapPosition(...args)
+  }
+
+  createTimelineEvent(
+    ...args: Parameters<TimelineRepository['createTimelineEvent']>
+  ): ReturnType<TimelineRepository['createTimelineEvent']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TimelineRepository(this.db).createTimelineEvent(...args)
+  }
+
+  getTimelineEvents(
+    ...args: Parameters<TimelineRepository['getTimelineEvents']>
+  ): ReturnType<TimelineRepository['getTimelineEvents']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TimelineRepository(this.db).getTimelineEvents(...args)
+  }
+
+  getAllTimelineEvents(
+    ...args: Parameters<TimelineRepository['getAllTimelineEvents']>
+  ): ReturnType<TimelineRepository['getAllTimelineEvents']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TimelineRepository(this.db).getAllTimelineEvents(...args)
+  }
+
+  getTimelineLinks(
+    ...args: Parameters<TimelineRepository['getTimelineLinks']>
+  ): ReturnType<TimelineRepository['getTimelineLinks']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TimelineRepository(this.db).getTimelineLinks(...args)
+  }
+
+  saveTimelineLink(
+    ...args: Parameters<TimelineRepository['saveTimelineLink']>
+  ): ReturnType<TimelineRepository['saveTimelineLink']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TimelineRepository(this.db).saveTimelineLink(...args)
+  }
+
+  deleteTimelineLink(
+    ...args: Parameters<TimelineRepository['deleteTimelineLink']>
+  ): ReturnType<TimelineRepository['deleteTimelineLink']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TimelineRepository(this.db).deleteTimelineLink(...args)
+  }
+
+  deleteTimelineEvent(
+    ...args: Parameters<TimelineRepository['deleteTimelineEvent']>
+  ): ReturnType<TimelineRepository['deleteTimelineEvent']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TimelineRepository(this.db).deleteTimelineEvent(...args)
+  }
+
+  createTemplate(
+    ...args: Parameters<TemplateRepository['createTemplate']>
+  ): ReturnType<TemplateRepository['createTemplate']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TemplateRepository(this.db).createTemplate(...args)
+  }
+
+  getTemplates(
+    ...args: Parameters<TemplateRepository['getTemplates']>
+  ): ReturnType<TemplateRepository['getTemplates']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TemplateRepository(this.db).getTemplates(...args)
+  }
+
+  getTemplate(
+    ...args: Parameters<TemplateRepository['getTemplate']>
+  ): ReturnType<TemplateRepository['getTemplate']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TemplateRepository(this.db).getTemplate(...args)
+  }
+
+  updateTemplate(
+    ...args: Parameters<TemplateRepository['updateTemplate']>
+  ): ReturnType<TemplateRepository['updateTemplate']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TemplateRepository(this.db).updateTemplate(...args)
+  }
+
+  deleteTemplate(
+    ...args: Parameters<TemplateRepository['deleteTemplate']>
+  ): ReturnType<TemplateRepository['deleteTemplate']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TemplateRepository(this.db).deleteTemplate(...args)
+  }
+
+  ensureBuiltinFieldSchemas(
+    ...args: Parameters<TemplateRepository['ensureBuiltinFieldSchemas']>
+  ): ReturnType<TemplateRepository['ensureBuiltinFieldSchemas']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TemplateRepository(this.db).ensureBuiltinFieldSchemas(...args)
+  }
+
+  listFieldSchemas(
+    ...args: Parameters<TemplateRepository['listFieldSchemas']>
+  ): ReturnType<TemplateRepository['listFieldSchemas']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TemplateRepository(this.db).listFieldSchemas(...args)
+  }
+
+  upsertFieldValue(
+    ...args: Parameters<TemplateRepository['upsertFieldValue']>
+  ): ReturnType<TemplateRepository['upsertFieldValue']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TemplateRepository(this.db).upsertFieldValue(...args)
+  }
+
+  getEntryFieldValues(
+    ...args: Parameters<TemplateRepository['getEntryFieldValues']>
+  ): ReturnType<TemplateRepository['getEntryFieldValues']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TemplateRepository(this.db).getEntryFieldValues(...args)
+  }
+
+  deleteFieldValuesForEntry(
+    ...args: Parameters<TemplateRepository['deleteFieldValuesForEntry']>
+  ): ReturnType<TemplateRepository['deleteFieldValuesForEntry']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TemplateRepository(this.db).deleteFieldValuesForEntry(...args)
+  }
+
+  createCustomFieldSchema(
+    ...args: Parameters<TemplateRepository['createCustomFieldSchema']>
+  ): ReturnType<TemplateRepository['createCustomFieldSchema']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TemplateRepository(this.db).createCustomFieldSchema(...args)
+  }
+
+  deleteCustomFieldSchema(
+    ...args: Parameters<TemplateRepository['deleteCustomFieldSchema']>
+  ): ReturnType<TemplateRepository['deleteCustomFieldSchema']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TemplateRepository(this.db).deleteCustomFieldSchema(...args)
+  }
+
+  createEra(
+    ...args: Parameters<TimelineRepository['createEra']>
+  ): ReturnType<TimelineRepository['createEra']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TimelineRepository(this.db).createEra(...args)
+  }
+
+  getEra(...args: Parameters<TimelineRepository['getEra']>): ReturnType<TimelineRepository['getEra']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TimelineRepository(this.db).getEra(...args)
+  }
+
+  updateEra(
+    ...args: Parameters<TimelineRepository['updateEra']>
+  ): ReturnType<TimelineRepository['updateEra']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TimelineRepository(this.db).updateEra(...args)
+  }
+
+  deleteEra(
+    ...args: Parameters<TimelineRepository['deleteEra']>
+  ): ReturnType<TimelineRepository['deleteEra']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TimelineRepository(this.db).deleteEra(...args)
+  }
+
+  listEras(...args: Parameters<TimelineRepository['listEras']>): ReturnType<TimelineRepository['listEras']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TimelineRepository(this.db).listEras(...args)
+  }
+
+  buildEraTree(
+    ...args: Parameters<TimelineRepository['buildEraTree']>
+  ): ReturnType<TimelineRepository['buildEraTree']> {
+    if (!this.db) throw new Error('Database not opened')
+    return new TimelineRepository(this.db).buildEraTree(...args)
+  }
+
+  getCharacterProfile(projectId: string, id: string): CharacterProfile | null {
+    if (!this.db) throw new Error('Database not opened')
+    return readCharacterProfile(this.db, projectId, id)
+  }
+
+  private characterWriteTail: Promise<unknown> = Promise.resolve()
+
+  /** 同一数据库内串行执行角色写入，版本检查必须发生在排队结束之后。 */
+  saveCharacter(
     projectId: string,
-    type: EntryType,
-    title: string,
-    summary: string = '',
-    content: string = '',
-  ): Promise<Entry> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const id = generateId(type.slice(0, 3))
-    const baseSlug = generateSlug(title)
-    let slug = baseSlug
-    let suffix = 2
-    while (
-      this.db.exec('SELECT id FROM entries WHERE project_id = ? AND slug = ?', [projectId, slug])[0]?.values
-        .length
-    )
-      slug = `${baseSlug}-${suffix++}`
-    const now = getNow()
-
-    const entry: Entry = {
-      id,
-      projectId,
-      type,
-      title,
-      slug,
-      summary,
-      content,
-      status: 'draft',
-      visibility: 'private',
-      region: '',
-      condition: '',
-      occupants: '',
-      coverAssetId: null,
-      mapPositionX: null,
-      mapPositionY: null,
-      anchorId: null,
-      createdAt: now,
-      updatedAt: now,
-      archivedAt: null,
-    }
-
-    this.db.run(
-      `INSERT INTO entries (id, project_id, type, title, slug, summary, content, status, visibility, region, 
-        condition, occupants, cover_asset_id, map_position_x, map_position_y, anchor_id, created_at, updated_at) 
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        projectId,
-        type,
-        title,
-        slug,
-        summary,
-        content,
-        'draft',
-        'private',
-        '',
-        '',
-        '',
-        null,
-        null,
-        null,
-        null,
-        now,
-        now,
-      ] as SqlValue[],
-    )
-
-    return entry
-  }
-
-  async getEntry(id: string): Promise<Entry | null> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec('SELECT * FROM entries WHERE id = ?', [id])
-    if (result.length === 0 || result[0].values.length === 0) {
-      return null
-    }
-
-    const row = result[0].values[0]
-    return {
-      id: row[0] as string,
-      projectId: row[1] as string,
-      type: row[2] as EntryType,
-      title: row[3] as string,
-      slug: row[4] as string,
-      summary: row[5] as string,
-      content: row[6] as string,
-      status: row[7] as EntryStatus,
-      visibility: row[8] as EntryVisibility,
-      region: row[9] as string,
-      condition: row[10] as string,
-      occupants: row[11] as string,
-      coverAssetId: row[12] as string | null,
-      mapPositionX: row[13] as number | null,
-      mapPositionY: row[14] as number | null,
-      anchorId: row[15] as string | null,
-      createdAt: row[16] as string,
-      updatedAt: row[17] as string,
-      archivedAt: row[18] as string | null,
-    }
-  }
-
-  async updateEntry(
-    id: string,
-    updates: Partial<
-      Pick<
-        Entry,
-        'title' | 'summary' | 'content' | 'status' | 'visibility' | 'region' | 'condition' | 'occupants'
-      >
-    >,
-  ): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const now = getNow()
-    const fields: string[] = []
-    const values: SqlValue[] = []
-
-    if (updates.title !== undefined) {
-      fields.push('title = ?')
-      values.push(updates.title)
-      const current = await this.getEntry(id)
-      if (current && updates.title !== current.title) {
-        const baseSlug = generateSlug(updates.title)
-        let slug = baseSlug
-        let suffix = 2
-        while (
-          this.db.exec('SELECT id FROM entries WHERE project_id = ? AND slug = ? AND id != ?', [
-            current.projectId,
-            slug,
-            id,
-          ])[0]?.values.length
-        )
-          slug = `${baseSlug}-${suffix++}`
-        fields.push('slug = ?')
-        values.push(slug)
-      }
-    }
-    if (updates.summary !== undefined) {
-      fields.push('summary = ?')
-      values.push(updates.summary)
-    }
-    if (updates.content !== undefined) {
-      fields.push('content = ?')
-      values.push(updates.content)
-    }
-    if (updates.status !== undefined) {
-      fields.push('status = ?')
-      values.push(updates.status)
-    }
-    if (updates.visibility !== undefined) {
-      fields.push('visibility = ?')
-      values.push(updates.visibility)
-    }
-    if (updates.region !== undefined) {
-      fields.push('region = ?')
-      values.push(updates.region)
-    }
-    if (updates.condition !== undefined) {
-      fields.push('condition = ?')
-      values.push(updates.condition)
-    }
-    if (updates.occupants !== undefined) {
-      fields.push('occupants = ?')
-      values.push(updates.occupants)
-    }
-
-    fields.push('updated_at = ?')
-    values.push(now)
-    values.push(id)
-
-    this.db.run(`UPDATE entries SET ${fields.join(', ')} WHERE id = ?`, values)
-  }
-
-  async deleteEntry(id: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('BEGIN TRANSACTION')
-    try {
-      this.db.run('DELETE FROM custom_field_values WHERE entry_id = ?', [id])
-      this.db.run('DELETE FROM entry_tags WHERE entry_id = ?', [id])
-      this.db.run('DELETE FROM entry_aliases WHERE entry_id = ?', [id])
-      this.db.run(
-        'UPDATE entries SET anchor_id = NULL WHERE anchor_id IN (SELECT id FROM anchors WHERE entry_id = ?)',
-        [id],
-      )
-      this.db.run('DELETE FROM anchors WHERE entry_id = ?', [id])
-      this.db.run('DELETE FROM timeline_events WHERE entry_id = ?', [id])
-      this.db.run('DELETE FROM relations WHERE source_entry_id = ? OR target_entry_id = ?', [id, id])
-      this.db.run('DELETE FROM backlinks WHERE source_entry_id = ? OR target_entry_id = ?', [id, id])
-      this.db.run('DELETE FROM entries WHERE id = ?', [id])
-      this.db.run('COMMIT')
-    } catch (error) {
-      this.db.run('ROLLBACK')
-      throw error
-    }
-  }
-
-  async listEntries(projectId: string, type?: EntryType): Promise<Entry[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const query = type
-      ? 'SELECT * FROM entries WHERE project_id = ? AND type = ? ORDER BY updated_at DESC'
-      : 'SELECT * FROM entries WHERE project_id = ? ORDER BY updated_at DESC'
-
-    const result = this.db.exec(query, type ? [projectId, type] : [projectId])
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      projectId: row[1] as string,
-      type: row[2] as EntryType,
-      title: row[3] as string,
-      slug: row[4] as string,
-      summary: row[5] as string,
-      content: row[6] as string,
-      status: row[7] as EntryStatus,
-      visibility: row[8] as EntryVisibility,
-      region: row[9] as string,
-      condition: row[10] as string,
-      occupants: row[11] as string,
-      coverAssetId: row[12] as string | null,
-      mapPositionX: row[13] as number | null,
-      mapPositionY: row[14] as number | null,
-      anchorId: row[15] as string | null,
-      createdAt: row[16] as string,
-      updatedAt: row[17] as string,
-      archivedAt: row[18] as string | null,
-    }))
-  }
-
-  async searchEntries(projectId: string, query: string): Promise<Entry[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec(
-      `SELECT * FROM entries WHERE project_id = ? AND 
-        (title LIKE ? OR summary LIKE ? OR content LIKE ?) 
-        ORDER BY updated_at DESC`,
-      [projectId, `%${query}%`, `%${query}%`, `%${query}%`] as SqlValue[],
-    )
-
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      projectId: row[1] as string,
-      type: row[2] as EntryType,
-      title: row[3] as string,
-      slug: row[4] as string,
-      summary: row[5] as string,
-      content: row[6] as string,
-      status: row[7] as EntryStatus,
-      visibility: row[8] as EntryVisibility,
-      region: row[9] as string,
-      condition: row[10] as string,
-      occupants: row[11] as string,
-      coverAssetId: row[12] as string | null,
-      mapPositionX: row[13] as number | null,
-      mapPositionY: row[14] as number | null,
-      anchorId: row[15] as string | null,
-      createdAt: row[16] as string,
-      updatedAt: row[17] as string,
-      archivedAt: row[18] as string | null,
-    }))
-  }
-
-  async createTag(projectId: string, name: string, color?: string): Promise<Tag> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const id = generateId('tag')
-    const now = getNow()
-
-    const tag: Tag = {
-      id,
-      projectId,
-      name,
-      color: color || null,
-      createdAt: now,
-    }
-
-    this.db.run('INSERT INTO tags (id, project_id, name, color, created_at) VALUES (?, ?, ?, ?, ?)', [
-      id,
-      projectId,
-      name,
-      color || null,
-      now,
-    ] as SqlValue[])
-
-    return tag
-  }
-
-  async getTags(projectId: string): Promise<Tag[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec('SELECT * FROM tags WHERE project_id = ? ORDER BY name', [projectId])
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      projectId: row[1] as string,
-      name: row[2] as string,
-      color: row[3] as string | null,
-      createdAt: row[4] as string,
-    }))
-  }
-
-  async updateTag(id: string, name: string, color?: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('UPDATE tags SET name = ?, color = ? WHERE id = ?', [name, color || null, id] as SqlValue[])
-  }
-
-  async deleteTag(id: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('BEGIN TRANSACTION')
-    try {
-      this.db.run('DELETE FROM entry_tags WHERE tag_id = ?', [id])
-      this.db.run('DELETE FROM tags WHERE id = ?', [id])
-      this.db.run('COMMIT')
-    } catch (error) {
-      this.db.run('ROLLBACK')
-      throw error
-    }
-  }
-
-  async getEntryTags(entryId: string): Promise<Tag[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec(
-      `SELECT t.* FROM tags t JOIN entry_tags et ON t.id = et.tag_id WHERE et.entry_id = ? ORDER BY t.name`,
-      [entryId],
-    )
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      projectId: row[1] as string,
-      name: row[2] as string,
-      color: row[3] as string | null,
-      createdAt: row[4] as string,
-    }))
-  }
-
-  async addTagToEntry(entryId: string, tagId: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('INSERT OR IGNORE INTO entry_tags (entry_id, tag_id) VALUES (?, ?)', [
-      entryId,
-      tagId,
-    ] as SqlValue[])
-  }
-
-  async removeTagFromEntry(entryId: string, tagId: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('DELETE FROM entry_tags WHERE entry_id = ? AND tag_id = ?', [entryId, tagId])
-  }
-
-  async createAlias(entryId: string, value: string): Promise<Alias> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const id = generateId('als')
-    const normalizedValue = value.toLowerCase().trim()
-
-    const alias: Alias = {
-      id,
-      entryId,
-      value,
-      normalizedValue,
-    }
-
-    this.db.run('INSERT INTO entry_aliases (id, entry_id, value, normalized_value) VALUES (?, ?, ?, ?)', [
-      id,
-      entryId,
-      value,
-      normalizedValue,
-    ] as SqlValue[])
-
-    return alias
-  }
-
-  async getEntryAliases(entryId: string): Promise<Alias[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec('SELECT * FROM entry_aliases WHERE entry_id = ? ORDER BY normalized_value', [
-      entryId,
-    ])
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      entryId: row[1] as string,
-      value: row[2] as string,
-      normalizedValue: row[3] as string,
-    }))
-  }
-
-  async deleteAlias(id: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('DELETE FROM entry_aliases WHERE id = ?', [id])
-  }
-
-  async createAsset(
-    projectId: string,
-    kind: string,
-    filename: string,
-    relativePath: string,
-    mimeType: string,
-    size: number,
-    checksum?: string,
-  ): Promise<Asset> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const id = generateId('ast')
-    const now = getNow()
-
-    const asset: Asset = {
-      id,
-      projectId,
-      kind: kind as Asset['kind'],
-      filename,
-      relativePath,
-      mimeType,
-      size,
-      checksum: checksum || null,
-      createdAt: now,
-    }
-
-    this.db.run(
-      'INSERT INTO assets (id, project_id, kind, filename, relative_path, mime_type, size, checksum, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, projectId, kind, filename, relativePath, mimeType, size, checksum || null, now] as SqlValue[],
-    )
-
-    return asset
-  }
-
-  async getAssets(projectId: string, kind?: string): Promise<Asset[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const bytes = this.db.exec(
-      'SELECT a.relative_path, d.data_url FROM asset_data d JOIN assets a ON a.id = d.asset_id WHERE a.project_id = ?',
-      [projectId],
-    )
-    for (const [path, data] of bytes[0]?.values ?? []) cacheAssetData(String(path), String(data))
-
-    const query = kind
-      ? 'SELECT * FROM assets WHERE project_id = ? AND kind = ? ORDER BY created_at DESC'
-      : 'SELECT * FROM assets WHERE project_id = ? ORDER BY created_at DESC'
-
-    const result = this.db.exec(query, kind ? [projectId, kind] : [projectId])
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      projectId: row[1] as string,
-      kind: row[2] as Asset['kind'],
-      filename: row[3] as string,
-      relativePath: row[4] as string,
-      mimeType: row[5] as string,
-      size: row[6] as number,
-      checksum: row[7] as string | null,
-      createdAt: row[8] as string,
-    }))
-  }
-
-  async deleteAsset(id: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('BEGIN TRANSACTION')
-    try {
-      this.db.run('UPDATE entries SET cover_asset_id = NULL WHERE cover_asset_id = ?', [id])
-      this.db.run('DELETE FROM assets WHERE id = ?', [id])
-      this.db.run('COMMIT')
-    } catch (error) {
-      this.db.run('ROLLBACK')
-      throw error
-    }
-  }
-
-  async updateEntryCoverAsset(entryId: string, assetId: string | null): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('UPDATE entries SET cover_asset_id = ? WHERE id = ?', [assetId, entryId])
-  }
-
-  async searchByTag(projectId: string, tagId: string): Promise<Entry[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec(
-      `SELECT e.* FROM entries e JOIN entry_tags et ON e.id = et.entry_id WHERE e.project_id = ? AND et.tag_id = ? ORDER BY e.updated_at DESC`,
-      [projectId, tagId] as SqlValue[],
-    )
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      projectId: row[1] as string,
-      type: row[2] as EntryType,
-      title: row[3] as string,
-      slug: row[4] as string,
-      summary: row[5] as string,
-      content: row[6] as string,
-      status: row[7] as EntryStatus,
-      visibility: row[8] as EntryVisibility,
-      region: row[9] as string,
-      condition: row[10] as string,
-      occupants: row[11] as string,
-      coverAssetId: row[12] as string | null,
-      mapPositionX: row[13] as number | null,
-      mapPositionY: row[14] as number | null,
-      anchorId: row[15] as string | null,
-      createdAt: row[16] as string,
-      updatedAt: row[17] as string,
-      archivedAt: row[18] as string | null,
-    }))
-  }
-
-  async searchTags(projectId: string, query: string): Promise<Tag[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec('SELECT * FROM tags WHERE project_id = ? AND name LIKE ? ORDER BY name', [
-      projectId,
-      `%${query}%`,
-    ] as SqlValue[])
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      projectId: row[1] as string,
-      name: row[2] as string,
-      color: row[3] as string | null,
-      createdAt: row[4] as string,
-    }))
-  }
-
-  async createRelation(
-    projectId: string,
-    sourceEntryId: string,
-    targetEntryId: string,
-    type: string,
-    note: string = '',
-  ): Promise<Relation> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const id = generateId('rel')
-    const now = getNow()
-
-    const relation: Relation = {
-      id,
-      projectId,
-      sourceEntryId,
-      targetEntryId,
-      type,
-      direction: 'directed',
-      note,
-      createdAt: now,
-      updatedAt: now,
-    }
-
-    this.db.run(
-      'INSERT INTO relations (id, project_id, source_entry_id, target_entry_id, type, direction, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, projectId, sourceEntryId, targetEntryId, type, 'directed', note, now, now] as SqlValue[],
-    )
-
-    return relation
-  }
-
-  async getRelations(projectId: string): Promise<Relation[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec('SELECT * FROM relations WHERE project_id = ? ORDER BY created_at DESC', [
-      projectId,
-    ])
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      projectId: row[1] as string,
-      sourceEntryId: row[2] as string,
-      targetEntryId: row[3] as string,
-      type: row[4] as string,
-      direction: row[5] as 'directed' | 'bidirectional',
-      note: row[6] as string,
-      createdAt: row[7] as string,
-      updatedAt: row[8] as string,
-    }))
-  }
-
-  async getEntryRelations(entryId: string): Promise<Relation[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec(
-      'SELECT * FROM relations WHERE source_entry_id = ? OR target_entry_id = ? ORDER BY created_at DESC',
-      [entryId, entryId],
-    )
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      projectId: row[1] as string,
-      sourceEntryId: row[2] as string,
-      targetEntryId: row[3] as string,
-      type: row[4] as string,
-      direction: row[5] as 'directed' | 'bidirectional',
-      note: row[6] as string,
-      createdAt: row[7] as string,
-      updatedAt: row[8] as string,
-    }))
-  }
-
-  async updateRelation(
-    id: string,
-    updates: Partial<Pick<Relation, 'type' | 'direction' | 'note'>>,
-  ): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const now = getNow()
-    const fields: string[] = []
-    const values: SqlValue[] = []
-
-    if (updates.type !== undefined) {
-      fields.push('type = ?')
-      values.push(updates.type)
-    }
-    if (updates.direction !== undefined) {
-      fields.push('direction = ?')
-      values.push(updates.direction)
-    }
-    if (updates.note !== undefined) {
-      fields.push('note = ?')
-      values.push(updates.note)
-    }
-
-    fields.push('updated_at = ?')
-    values.push(now)
-    values.push(id)
-
-    this.db.run(`UPDATE relations SET ${fields.join(', ')} WHERE id = ?`, values)
-  }
-
-  async deleteRelation(id: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('DELETE FROM relations WHERE id = ?', [id])
-  }
-
-  async getBacklinks(entryId: string): Promise<{ entry: Entry; linkText: string }[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec(
-      `SELECT e.*, b.link_text FROM entries e JOIN backlinks b ON e.id = b.source_entry_id WHERE b.target_entry_id = ? ORDER BY b.created_at DESC`,
-      [entryId],
-    )
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      entry: {
-        id: row[0] as string,
-        projectId: row[1] as string,
-        type: row[2] as EntryType,
-        title: row[3] as string,
-        slug: row[4] as string,
-        summary: row[5] as string,
-        content: row[6] as string,
-        status: row[7] as EntryStatus,
-        visibility: row[8] as EntryVisibility,
-        region: row[9] as string,
-        condition: row[10] as string,
-        occupants: row[11] as string,
-        coverAssetId: row[12] as string | null,
-        mapPositionX: row[13] as number | null,
-        mapPositionY: row[14] as number | null,
-        anchorId: row[15] as string | null,
-        createdAt: row[16] as string,
-        updatedAt: row[17] as string,
-        archivedAt: row[18] as string | null,
-      },
-      linkText: row[19] as string,
-    }))
-  }
-
-  async addBacklink(
-    projectId: string,
-    sourceEntryId: string,
-    targetEntryId: string,
-    linkText: string = '',
-  ): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const id = generateId('bl')
-    const now = getNow()
-
-    this.db.run(
-      'INSERT OR IGNORE INTO backlinks (id, project_id, source_entry_id, target_entry_id, link_text, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [id, projectId, sourceEntryId, targetEntryId, linkText, now] as SqlValue[],
-    )
-  }
-
-  async fullTextSearch(projectId: string, query: string): Promise<Entry[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    try {
-      const result = this.db.exec(
-        `SELECT e.* FROM entries e WHERE e.project_id = ? AND 
-          (e.title LIKE ? OR e.summary LIKE ? OR e.content LIKE ?) 
-          ORDER BY 
-            CASE WHEN e.title LIKE ? THEN 1 ELSE 2 END,
-            e.updated_at DESC`,
-        [projectId, `%${query}%`, `%${query}%`, `%${query}%`, `%${query}%`] as SqlValue[],
-      )
-
-      if (result.length === 0) return []
-
-      return result[0].values.map((row) => ({
-        id: row[0] as string,
-        projectId: row[1] as string,
-        type: row[2] as EntryType,
-        title: row[3] as string,
-        slug: row[4] as string,
-        summary: row[5] as string,
-        content: row[6] as string,
-        status: row[7] as EntryStatus,
-        visibility: row[8] as EntryVisibility,
-        region: row[9] as string,
-        condition: row[10] as string,
-        occupants: row[11] as string,
-        coverAssetId: row[12] as string | null,
-        mapPositionX: row[13] as number | null,
-        mapPositionY: row[14] as number | null,
-        anchorId: row[15] as string | null,
-        createdAt: row[16] as string,
-        updatedAt: row[17] as string,
-        archivedAt: row[18] as string | null,
-      }))
-    } catch {
-      return this.searchEntries(projectId, query)
-    }
-  }
-
-  async getProjectStats(projectId: string): Promise<{ entryCount: number }> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec('SELECT COUNT(*) as count FROM entries WHERE project_id = ?', [projectId])
-    if (result.length === 0 || result[0].values.length === 0) {
-      return { entryCount: 0 }
-    }
-
-    return { entryCount: result[0].values[0][0] as number }
-  }
-
-  async createAnchor(
-    entryId: string,
-    label: string,
-    x: number,
-    y: number,
-    notes: string = '',
-  ): Promise<Anchor> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const id = generateId('anc')
-    const now = getNow()
-
-    const anchor: Anchor = {
-      id,
-      entryId,
-      label,
-      x,
-      y,
-      notes,
-      createdAt: now,
-    }
-
-    this.db.run(
-      'INSERT INTO anchors (id, entry_id, label, x, y, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [id, entryId, label, x, y, notes, now] as SqlValue[],
-    )
-
-    return anchor
-  }
-
-  async getAnchors(entryId: string): Promise<Anchor[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec('SELECT * FROM anchors WHERE entry_id = ? ORDER BY created_at', [entryId])
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      entryId: row[1] as string,
-      label: row[2] as string,
-      x: row[3] as number,
-      y: row[4] as number,
-      notes: row[5] as string,
-      createdAt: row[6] as string,
-    }))
-  }
-
-  async deleteAnchor(id: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('BEGIN TRANSACTION')
-    try {
-      this.db.run('UPDATE entries SET anchor_id = NULL WHERE anchor_id = ?', [id])
-      this.db.run('DELETE FROM anchors WHERE id = ?', [id])
-      this.db.run('COMMIT')
-    } catch (error) {
-      this.db.run('ROLLBACK')
-      throw error
-    }
-  }
-
-  async updateEntryMapPosition(entryId: string, x: number | null, y: number | null): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('UPDATE entries SET map_position_x = ?, map_position_y = ? WHERE id = ?', [x, y, entryId])
-  }
-
-  async updateEntryAnchor(entryId: string, anchorId: string | null): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('UPDATE entries SET anchor_id = ? WHERE id = ?', [anchorId, entryId])
-  }
-
-  async getEntriesWithMapPosition(projectId: string): Promise<Entry[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec(
-      'SELECT * FROM entries WHERE project_id = ? AND map_position_x IS NOT NULL AND map_position_y IS NOT NULL ORDER BY updated_at DESC',
-      [projectId],
-    )
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      projectId: row[1] as string,
-      type: row[2] as EntryType,
-      title: row[3] as string,
-      slug: row[4] as string,
-      summary: row[5] as string,
-      content: row[6] as string,
-      status: row[7] as EntryStatus,
-      visibility: row[8] as EntryVisibility,
-      region: row[9] as string,
-      condition: row[10] as string,
-      occupants: row[11] as string,
-      coverAssetId: row[12] as string | null,
-      mapPositionX: row[13] as number | null,
-      mapPositionY: row[14] as number | null,
-      anchorId: row[15] as string | null,
-      createdAt: row[16] as string,
-      updatedAt: row[17] as string,
-      archivedAt: row[18] as string | null,
-    }))
-  }
-
-  async createTimelineEvent(
-    entryId: string,
-    pointLabel: string,
-    title: string,
-    sortValue: number,
-    description: string = '',
-  ): Promise<TimelineEvent> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const id = generateId('t')
-    const now = getNow()
-
-    const event: TimelineEvent = {
-      id,
-      entryId,
-      pointLabel,
-      title,
-      sortValue,
-      description,
-      createdAt: now,
-    }
-
-    this.db.run(
-      'INSERT INTO timeline_events (id, entry_id, point_label, title, sort_value, description, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [id, entryId, pointLabel, title, sortValue, description, now] as SqlValue[],
-    )
-
-    return event
-  }
-
-  async getTimelineEvents(entryId: string): Promise<TimelineEvent[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec('SELECT * FROM timeline_events WHERE entry_id = ? ORDER BY sort_value', [
-      entryId,
-    ])
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      entryId: row[1] as string,
-      pointLabel: row[2] as string,
-      title: row[3] as string,
-      sortValue: row[4] as number,
-      description: row[5] as string,
-      createdAt: row[6] as string,
-    }))
-  }
-
-  async getAllTimelineEvents(projectId: string): Promise<TimelineEvent[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec(
-      `SELECT te.* FROM timeline_events te JOIN entries e ON te.entry_id = e.id WHERE e.project_id = ? ORDER BY te.sort_value`,
-      [projectId],
-    )
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      entryId: row[1] as string,
-      pointLabel: row[2] as string,
-      title: row[3] as string,
-      sortValue: row[4] as number,
-      description: row[5] as string,
-      createdAt: row[6] as string,
-    }))
-  }
-
-  async deleteTimelineEvent(id: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('DELETE FROM timeline_events WHERE id = ?', [id])
-  }
-
-  async createTemplate(
-    projectId: string,
-    name: string,
-    type: EntryType,
-    description: string,
-    content: string,
-    tags: string[],
-    aliases: string[],
-  ): Promise<Template> {
-    if (!this.db) throw new Error('Database not opened')
-    const id = generateId('tpl')
-    const now = getNow()
-    const template: Template = {
-      id,
-      projectId,
-      name,
-      type,
-      description,
-      content,
-      tags,
-      aliases,
-      createdAt: now,
-      updatedAt: now,
-    }
-    this.db.run(
-      'INSERT INTO templates (id, project_id, name, type, description, content, tags, aliases, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [
-        id,
-        projectId,
-        name,
-        type,
-        description,
-        content,
-        JSON.stringify(tags),
-        JSON.stringify(aliases),
-        now,
-        now,
-      ] as SqlValue[],
-    )
-    return template
-  }
-
-  async getTemplates(projectId: string): Promise<Template[]> {
-    if (!this.db) throw new Error('Database not opened')
-    const result = this.db.exec('SELECT * FROM templates WHERE project_id = ? ORDER BY name', [projectId])
-    if (result.length === 0 || result[0].values.length === 0) return []
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      projectId: row[1] as string,
-      name: row[2] as string,
-      type: row[3] as EntryType,
-      description: row[4] as string,
-      content: row[5] as string,
-      tags: JSON.parse(row[6] as string) as string[],
-      aliases: JSON.parse(row[7] as string) as string[],
-      createdAt: row[8] as string,
-      updatedAt: row[9] as string,
-    }))
-  }
-
-  async getTemplate(id: string): Promise<Template | null> {
-    if (!this.db) throw new Error('Database not opened')
-    const result = this.db.exec('SELECT * FROM templates WHERE id = ?', [id])
-    if (result.length === 0 || result[0].values.length === 0) return null
-    const row = result[0].values[0]
-    return {
-      id: row[0] as string,
-      projectId: row[1] as string,
-      name: row[2] as string,
-      type: row[3] as EntryType,
-      description: row[4] as string,
-      content: row[5] as string,
-      tags: JSON.parse(row[6] as string) as string[],
-      aliases: JSON.parse(row[7] as string) as string[],
-      createdAt: row[8] as string,
-      updatedAt: row[9] as string,
-    }
-  }
-
-  async updateTemplate(
-    id: string,
-    name: string,
-    type: EntryType,
-    description: string,
-    content: string,
-    tags: string[],
-    aliases: string[],
-  ): Promise<Template | null> {
-    if (!this.db) throw new Error('Database not opened')
-    const now = getNow()
-    const result = this.db.exec(
-      'UPDATE templates SET name = ?, type = ?, description = ?, content = ?, tags = ?, aliases = ?, updated_at = ? WHERE id = ?',
-      [
-        name,
-        type,
-        description,
-        content,
-        JSON.stringify(tags),
-        JSON.stringify(aliases),
-        now,
-        id,
-      ] as SqlValue[],
-    )
-    if (result.length === 0) return null
-    return this.getTemplate(id)
-  }
-
-  async deleteTemplate(id: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('DELETE FROM templates WHERE id = ?', [id])
-  }
-
-  async ensureBuiltinFieldSchemas(projectId: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    const now = getNow()
-
-    for (const schema of BUILTIN_FIELD_SCHEMAS) {
-      const existing = this.db.exec('SELECT id FROM custom_field_schemas WHERE id = ?', [schema.id])
-      if (existing.length === 0 || existing[0].values.length === 0) {
-        this.db.run(
-          `INSERT INTO custom_field_schemas (id, project_id, key, label, type, entry_type, required, options, placeholder, default_value, sort_order, group_label, is_builtin, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-          [
-            schema.id,
-            projectId,
-            schema.key,
-            schema.label,
-            schema.type,
-            schema.entryType || null,
-            schema.required ? 1 : 0,
-            JSON.stringify(schema.options || []),
-            schema.placeholder || '',
-            schema.defaultValue !== undefined ? JSON.stringify(schema.defaultValue) : null,
-            schema.sortOrder,
-            schema.group || '',
-            now,
-          ] as SqlValue[],
-        )
-      }
-    }
-  }
-
-  async listFieldSchemas(projectId: string, entryType?: EntryType): Promise<CustomFieldSchema[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    let query = 'SELECT * FROM custom_field_schemas WHERE (project_id = ? OR is_builtin = 1)'
-    const params: SqlValue[] = [projectId]
-
-    if (entryType) {
-      query += ' AND (entry_type IS NULL OR entry_type = ?)'
-      params.push(entryType)
-    }
-
-    query += ' ORDER BY sort_order ASC'
-
-    const result = this.db.exec(query, params)
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      key: row[2] as string,
-      label: row[3] as string,
-      type: row[4] as CustomFieldSchema['type'],
-      entryType: row[5] as EntryType | undefined,
-      required: row[6] === 1,
-      options: JSON.parse(row[7] as string) as string[],
-      placeholder: row[8] as string,
-      defaultValue: row[9] ? JSON.parse(row[9] as string) : undefined,
-      sortOrder: row[10] as number,
-      group: row[11] as string,
-    }))
-  }
-
-  async upsertFieldValue(
-    entryId: string,
-    fieldId: string,
-    value: unknown,
-    updatedAt?: string,
-  ): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    const now = updatedAt || getNow()
-    this.db.run(
-      'INSERT OR REPLACE INTO custom_field_values (entry_id, field_id, value_text, updated_at) VALUES (?, ?, ?, ?)',
-      [entryId, fieldId, JSON.stringify(value), now] as SqlValue[],
-    )
-  }
-
-  async getEntryFieldValues(entryId: string): Promise<CustomFieldValue[]> {
-    if (!this.db) throw new Error('Database not opened')
-
-    const result = this.db.exec('SELECT * FROM custom_field_values WHERE entry_id = ?', [entryId])
-    if (result.length === 0) return []
-
-    return result[0].values.map((row) => ({
-      entryId: row[0] as string,
-      fieldId: row[1] as string,
-      value: row[2] ? JSON.parse(row[2] as string) : null,
-      updatedAt: row[3] as string,
-    }))
-  }
-
-  async deleteFieldValuesForEntry(entryId: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('DELETE FROM custom_field_values WHERE entry_id = ?', [entryId])
-  }
-
-  async createCustomFieldSchema(
-    projectId: string,
-    schema: Omit<CustomFieldSchema, 'id'> & { id?: string },
-  ): Promise<CustomFieldSchema> {
-    if (!this.db) throw new Error('Database not opened')
-    const now = getNow()
-    const id = schema.id || generateId('cf')
-
-    const fullSchema: CustomFieldSchema = {
-      ...schema,
-      id,
-    }
-
-    this.db.run(
-      `INSERT INTO custom_field_schemas (id, project_id, key, label, type, entry_type, required, options, placeholder, default_value, sort_order, group_label, is_builtin, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
-      [
-        id,
-        projectId,
-        schema.key,
-        schema.label,
-        schema.type,
-        schema.entryType || null,
-        schema.required ? 1 : 0,
-        JSON.stringify(schema.options || []),
-        schema.placeholder || '',
-        schema.defaultValue !== undefined ? JSON.stringify(schema.defaultValue) : null,
-        schema.sortOrder,
-        schema.group || '',
-        now,
-      ] as SqlValue[],
-    )
-
-    return fullSchema
-  }
-
-  async deleteCustomFieldSchema(schemaId: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('DELETE FROM custom_field_values WHERE field_id = ?', [schemaId])
-    this.db.run('DELETE FROM custom_field_schemas WHERE id = ?', [schemaId])
-  }
-
-  async createEra(
-    projectId: string,
-    parentId: string | null,
-    name: string,
-    shortName: string,
-    startSortValue: number,
-    endSortValue: number,
-    description = '',
-    color = '#6366f1',
-  ): Promise<Era> {
-    if (!this.db) throw new Error('Database not opened')
-    const id = generateId('era')
-    const now = getNow()
-    const era: Era = {
-      id,
-      projectId,
-      parentId,
-      name,
-      shortName,
-      startSortValue,
-      endSortValue,
-      description,
-      color,
-      createdAt: now,
-    }
-    this.db.run(
-      `INSERT INTO eras (id, project_id, parent_id, name, short_name, start_sort_value, end_sort_value, description, color, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        projectId,
-        parentId,
-        name,
-        shortName,
-        startSortValue,
-        endSortValue,
-        description,
-        color,
-        now,
-      ] as SqlValue[],
-    )
-    return era
-  }
-
-  async getEra(id: string): Promise<Era | null> {
-    if (!this.db) throw new Error('Database not opened')
-    const result = this.db.exec('SELECT * FROM eras WHERE id = ?', [id])
-    if (result.length === 0 || result[0].values.length === 0) return null
-    const row = result[0].values[0]
-    return {
-      id: row[0] as string,
-      projectId: row[1] as string,
-      parentId: row[2] as string | null,
-      name: row[3] as string,
-      shortName: row[4] as string,
-      startSortValue: row[5] as number,
-      endSortValue: row[6] as number,
-      description: row[7] as string,
-      color: row[8] as string,
-      createdAt: row[9] as string,
-    }
-  }
-
-  async updateEra(
-    id: string,
-    updates: Partial<
-      Pick<
-        Era,
-        'name' | 'shortName' | 'startSortValue' | 'endSortValue' | 'description' | 'color' | 'parentId'
-      >
-    >,
-  ): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    const fields: string[] = []
-    const values: SqlValue[] = []
-    if (updates.name !== undefined) {
-      fields.push('name = ?')
-      values.push(updates.name)
-    }
-    if (updates.shortName !== undefined) {
-      fields.push('short_name = ?')
-      values.push(updates.shortName)
-    }
-    if (updates.startSortValue !== undefined) {
-      fields.push('start_sort_value = ?')
-      values.push(updates.startSortValue)
-    }
-    if (updates.endSortValue !== undefined) {
-      fields.push('end_sort_value = ?')
-      values.push(updates.endSortValue)
-    }
-    if (updates.description !== undefined) {
-      fields.push('description = ?')
-      values.push(updates.description)
-    }
-    if (updates.color !== undefined) {
-      fields.push('color = ?')
-      values.push(updates.color)
-    }
-    if (updates.parentId !== undefined) {
-      fields.push('parent_id = ?')
-      values.push(updates.parentId)
-    }
-    if (fields.length === 0) return
-    values.push(id)
-    this.db.run(`UPDATE eras SET ${fields.join(', ')} WHERE id = ?`, values)
-  }
-
-  async deleteEra(id: string): Promise<void> {
-    if (!this.db) throw new Error('Database not opened')
-    this.db.run('UPDATE eras SET parent_id = NULL WHERE parent_id = ?', [id])
-    this.db.run('DELETE FROM eras WHERE id = ?', [id])
-  }
-
-  async listEras(projectId: string): Promise<Era[]> {
-    if (!this.db) throw new Error('Database not opened')
-    const result = this.db.exec('SELECT * FROM eras WHERE project_id = ? ORDER BY start_sort_value', [
-      projectId,
-    ])
-    if (result.length === 0) return []
-    return result[0].values.map((row) => ({
-      id: row[0] as string,
-      projectId: row[1] as string,
-      parentId: row[2] as string | null,
-      name: row[3] as string,
-      shortName: row[4] as string,
-      startSortValue: row[5] as number,
-      endSortValue: row[6] as number,
-      description: row[7] as string,
-      color: row[8] as string,
-      createdAt: row[9] as string,
-    }))
-  }
-
-  async buildEraTree(projectId: string): Promise<Array<Era & { children: Era[] }>> {
-    const eras = await this.listEras(projectId)
-    const eraMap = new Map<string, Era & { children: Era[] }>()
-    const roots: Array<Era & { children: Era[] }> = []
-    for (const era of eras) {
-      eraMap.set(era.id, { ...era, children: [] })
-    }
-    for (const era of eras) {
-      const node = eraMap.get(era.id)!
-      if (era.parentId && eraMap.has(era.parentId)) {
-        eraMap.get(era.parentId)!.children.push(node)
-      } else {
-        roots.push(node)
-      }
-    }
-    return roots
+    id: string | null,
+    expectedRevision: number,
+    fields: ProfileFields,
+  ): Promise<CharacterProfile> {
+    if (!this.db) return Promise.reject(new Error('Database not opened'))
+    const snapshot = structuredClone(fields)
+    const write = () => commitCharacter(this.db!, projectId, id, expectedRevision, snapshot)
+    const result = this.characterWriteTail.then(write, write)
+    this.characterWriteTail = result.catch(() => undefined)
+    return result
   }
 
   getStudio(projectId: string): StudioDocument {
@@ -1744,11 +654,15 @@ export class Database {
 
   saveStudio(projectId: string, document: StudioDocument): void {
     if (!this.db) throw new Error('Database not opened')
-    validateStudio(document)
-    this.db.run('INSERT OR REPLACE INTO studio_documents (project_id, document) VALUES (?, ?)', [
-      projectId,
-      JSON.stringify(document),
-    ])
+    const current = readStudio(this.db, projectId)
+    // 草稿保存无权回写正式档案；导入新项目时才接受其初始档案。
+    const next = {
+      ...document,
+      characters: current.characters ?? document.characters,
+      sessionCards: { ...document.sessionCards, ...current.sessionCards },
+    }
+    validateStudio(next)
+    writeStudio(this.db, projectId, next)
   }
 
   async applyWorldImpact(
@@ -2089,6 +1003,7 @@ export class Database {
       backlinks,
       anchors,
       timeline_events: timelineEvents,
+      timeline_links: this.getTimelineLinks(projectId),
       assets,
       custom_field_schemas: customFieldSchemas,
       custom_field_values: customFieldValues,
@@ -2333,6 +1248,10 @@ export class Database {
         }
       }
 
+      for (const link of data.timeline_links || []) {
+        this.saveTimelineLink(newProjectId, idMapping[link.sourceId], idMapping[link.targetId], link.label)
+      }
+
       for (const entry of data.entries || []) {
         const newEntryId = idMapping[entry.id]
         for (const fv of entry.fieldValues || []) {
@@ -2538,295 +1457,4 @@ export class Database {
       throw error
     }
   }
-}
-
-function isElectronEnv(): boolean {
-  return typeof window !== 'undefined' && !!window.wdAPI
-}
-
-function uint8ToBase64(bytes: Uint8Array): string {
-  let binary = ''
-  const len = bytes.byteLength
-  for (let i = 0; i < len; i++) {
-    binary += String.fromCharCode(bytes[i])
-  }
-  return btoa(binary)
-}
-
-function base64ToUint8(base64: string): Uint8Array {
-  const binary = atob(base64)
-  const len = binary.length
-  const bytes = new Uint8Array(len)
-  for (let i = 0; i < len; i++) {
-    bytes[i] = binary.charCodeAt(i)
-  }
-  return bytes
-}
-
-interface IDBProjectRecord {
-  id: string
-  project: Project
-  dbBase64: string
-  updatedAt: string
-  createdAt?: string
-  name?: string
-}
-
-let idbPromise: Promise<IDBDatabase> | null = null
-
-function openIDB(): Promise<IDBDatabase> {
-  if (idbPromise) return idbPromise
-  idbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open('wdworld', 1)
-    req.onupgradeneeded = () => {
-      const db = req.result
-      if (!db.objectStoreNames.contains('projects')) {
-        db.createObjectStore('projects', { keyPath: 'id' })
-      }
-      if (!db.objectStoreNames.contains('recent')) {
-        db.createObjectStore('recent')
-      }
-    }
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
-  })
-  return idbPromise
-}
-
-function idbPut<T>(store: string, value: T, key?: IDBValidKey): Promise<void> {
-  return openIDB().then(
-    (db) =>
-      new Promise((resolve, reject) => {
-        const tx = db.transaction(store, 'readwrite')
-        const os = tx.objectStore(store)
-        const req = key !== undefined ? os.put(value, key) : os.put(value)
-        tx.oncomplete = () => resolve()
-        tx.onabort = () => reject(tx.error || new Error('Storage transaction aborted'))
-        tx.onerror = () => reject(tx.error)
-        req.onerror = () => reject(req.error)
-      }),
-  )
-}
-
-function idbGet<T>(store: string, key: IDBValidKey): Promise<T | undefined> {
-  return openIDB().then(
-    (db) =>
-      new Promise((resolve, reject) => {
-        const tx = db.transaction(store, 'readonly')
-        const req = tx.objectStore(store).get(key)
-        req.onsuccess = () => resolve(req.result as T | undefined)
-        req.onerror = () => reject(req.error)
-      }),
-  )
-}
-
-function idbGetAll<T>(store: string): Promise<T[]> {
-  return openIDB().then(
-    (db) =>
-      new Promise((resolve, reject) => {
-        const tx = db.transaction(store, 'readonly')
-        const req = tx.objectStore(store).getAll()
-        req.onsuccess = () => resolve(req.result as T[])
-        req.onerror = () => reject(req.error)
-      }),
-  )
-}
-
-function idbDelete(store: string, key: IDBValidKey): Promise<void> {
-  return openIDB().then(
-    (db) =>
-      new Promise((resolve, reject) => {
-        const tx = db.transaction(store, 'readwrite')
-        const req = tx.objectStore(store).delete(key)
-        tx.oncomplete = () => resolve()
-        tx.onabort = () => reject(tx.error || new Error('Storage transaction aborted'))
-        tx.onerror = () => reject(tx.error)
-        req.onerror = () => reject(req.error)
-      }),
-  )
-}
-
-export async function saveProjectData(
-  projectId: string,
-  project: Project,
-  dbData: Uint8Array,
-): Promise<{ ok: boolean; error?: string }> {
-  const dbBase64 = uint8ToBase64(dbData)
-  const projectJson = JSON.stringify(project)
-  const now = new Date().toISOString()
-
-  if (isElectronEnv() && window.wdAPI) {
-    try {
-      return await window.wdAPI.saveProject(projectId, projectJson, dbBase64)
-    } catch (e) {
-      return { ok: false, error: (e as Error).message }
-    }
-  }
-
-  try {
-    const record: IDBProjectRecord = {
-      id: projectId,
-      project,
-      dbBase64,
-      updatedAt: now,
-      createdAt: project.createdAt,
-      name: project.name,
-    }
-    await idbPut('projects', record)
-  } catch (e) {
-    try {
-      localStorage.setItem(`wdworld_project_${projectId}`, projectJson)
-      localStorage.setItem(`wdworld_db_${projectId}`, dbBase64)
-    } catch (err) {
-      if ((err as DOMException).name === 'QuotaExceededError') {
-        return { ok: false, error: '存储配额不足' }
-      }
-      return { ok: false, error: (err as Error).message }
-    }
-  }
-
-  return { ok: true }
-}
-
-export async function loadProjectData(
-  projectId: string,
-): Promise<{ project: Project; dbData: Uint8Array } | null> {
-  if (isElectronEnv() && window.wdAPI) {
-    try {
-      const result = await window.wdAPI.loadProject(projectId)
-      if (!result || !result.projectJson || !result.dbBase64) return null
-      const project = JSON.parse(result.projectJson) as Project
-      const dbData = base64ToUint8(result.dbBase64)
-      return { project, dbData }
-    } catch {
-      return null
-    }
-  }
-
-  try {
-    const record = await idbGet<IDBProjectRecord>('projects', projectId)
-    if (record) {
-      return { project: record.project, dbData: base64ToUint8(record.dbBase64) }
-    }
-  } catch {}
-
-  const projectStr = localStorage.getItem(`wdworld_project_${projectId}`)
-  const dbStr = localStorage.getItem(`wdworld_db_${projectId}`)
-  if (!projectStr || !dbStr) return null
-  try {
-    const project = JSON.parse(projectStr) as Project
-    const dbData = base64ToUint8(dbStr)
-    return { project, dbData }
-  } catch {
-    return null
-  }
-}
-
-export async function saveRecentProjects(list: unknown): Promise<{ ok: boolean; error?: string }> {
-  if (isElectronEnv() && window.wdAPI) {
-    try {
-      return await window.wdAPI.saveRecentProjects(list)
-    } catch (e) {
-      return { ok: false, error: (e as Error).message }
-    }
-  }
-
-  try {
-    await idbPut('recent', list, 'list')
-  } catch {
-    try {
-      localStorage.setItem('wdworld_recent_projects', JSON.stringify(list))
-    } catch (e) {
-      return { ok: false, error: (e as Error).message }
-    }
-  }
-  return { ok: true }
-}
-
-export async function loadRecentProjects(): Promise<unknown | null> {
-  if (isElectronEnv() && window.wdAPI) {
-    try {
-      const result = await window.wdAPI.loadRecentProjects()
-      if (result && result.list !== undefined) return result.list
-    } catch {}
-  }
-
-  try {
-    const val = await idbGet<unknown>('recent', 'list')
-    if (val !== undefined) return val
-  } catch {}
-
-  const raw = localStorage.getItem('wdworld_recent_projects')
-  if (!raw) return null
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return null
-  }
-}
-
-interface StoredProjectInfo {
-  id: string
-  name: string
-  createdAt: string
-  updatedAt: string
-}
-
-export async function listStoredProjects(): Promise<StoredProjectInfo[]> {
-  if (isElectronEnv() && window.wdAPI) {
-    try {
-      const result = await window.wdAPI.listProjects()
-      if (result.projects) return result.projects
-    } catch {}
-  }
-
-  try {
-    const records = await idbGetAll<IDBProjectRecord>('projects')
-    if (records.length > 0) {
-      return records.map((r) => ({
-        id: r.id,
-        name: r.name ?? r.project.name,
-        createdAt: r.createdAt ?? r.project.createdAt,
-        updatedAt: r.updatedAt ?? r.project.updatedAt,
-      }))
-    }
-  } catch {}
-
-  const results: StoredProjectInfo[] = []
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i)
-    if (!key || !key.startsWith('wdworld_project_')) continue
-    const id = key.slice('wdworld_project_'.length)
-    try {
-      const raw = localStorage.getItem(key)
-      if (!raw) continue
-      const p = JSON.parse(raw) as Project
-      results.push({
-        id,
-        name: p.name,
-        createdAt: p.createdAt,
-        updatedAt: p.updatedAt,
-      })
-    } catch {}
-  }
-  return results
-}
-
-export async function deleteStoredProject(projectId: string): Promise<{ ok: boolean; error?: string }> {
-  if (isElectronEnv() && window.wdAPI) {
-    try {
-      await window.wdAPI.deleteProject(projectId)
-    } catch {}
-  }
-
-  try {
-    await idbDelete('projects', projectId)
-  } catch {}
-
-  try {
-    localStorage.removeItem(`wdworld_project_${projectId}`)
-    localStorage.removeItem(`wdworld_db_${projectId}`)
-  } catch {}
-
-  return { ok: true }
 }

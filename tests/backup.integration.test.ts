@@ -23,6 +23,9 @@ describe('complete project backup', () => {
     doc.chapters = [chapter]
     doc.selectedChapterId = chapter.id
     db.saveNovel(project.id, doc)
+    const [sourceEvent, targetEvent] = await db.getAllTimelineEvents(project.id)
+    db.saveTimelineLink(project.id, sourceEvent.id, targetEvent.id, '伏笔')
+    db.saveTimelineLink(project.id, sourceEvent.id, targetEvent.id, '因果')
     const backup = await db.exportProjectJSON(project.id)
     const imported = new Database()
     await imported.open()
@@ -42,6 +45,15 @@ describe('complete project backup', () => {
     expect(fields.some((f) => f.id === values[0].fieldId)).toBe(true)
     expect(custom).toBeDefined()
     expect(await imported.getRelations(copy.id)).toHaveLength(17)
+    const [copiedSource, copiedTarget] = await imported.getAllTimelineEvents(copy.id)
+    expect(imported.getTimelineLinks(copy.id)).toEqual([
+      expect.objectContaining({ sourceId: copiedSource.id, targetId: copiedTarget.id, label: '因果' }),
+    ])
+    expect(copiedSource.id).not.toBe(sourceEvent.id)
+    expect(() => imported.saveTimelineLink(copy.id, copiedSource.id, sourceEvent.id, '错误')).toThrow()
+    await imported.deleteTimelineEvent(copiedSource.id)
+    expect(imported.getTimelineLinks(copy.id)).toEqual([])
+
     expect(imported.getNovel(copy.id).chapters[0].entryIds).toEqual([copiedInvestigator.id])
     expect(imported.getNovel(copy.id).chapters[0].content).toBe('<p>正文</p>')
     // Importing the same backup again must not collide on project slug.
